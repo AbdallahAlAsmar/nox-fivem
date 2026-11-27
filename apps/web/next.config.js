@@ -1,5 +1,14 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    serverComponentsExternalPackages: ['@prisma/client', '@fivem-ai/db'],
+    outputFileTracingIncludes: {
+      '/api/**': [
+        '../../node_modules/.pnpm/@prisma+client*/node_modules/.prisma/client/**/*',
+        '../../node_modules/.prisma/client/**/*',
+      ],
+    },
+  },
   async rewrites() {
     return [
       {
