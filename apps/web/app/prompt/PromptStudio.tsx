@@ -404,12 +404,7 @@ export default function PromptStudio() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="prompt-studio relative flex h-[100dvh] overflow-hidden bg-[#121417] text-[#EAE6DC]">
-        {/* Soft eye-relaxing ambient top glow */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(232,55,8,0.055),transparent)]"
-        />
+      <main className="prompt-studio relative flex h-[100dvh] overflow-hidden bg-[#0B0C0E] text-[#EAE6DC]">
 
         {/* Mobile drawer backdrop */}
         <AnimatePresence>
@@ -584,21 +579,13 @@ export default function PromptStudio() {
                             setMode(item.id);
                             trackEvent('prompt_studio.mode_select', { mode: item.id });
                           }}
-                          className={`relative rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 active:scale-[0.97] ${
-                            selected ? 'text-[#EAE6DC]' : 'text-[#9E988E] hover:text-[#EAE6DC]'
+                          className={`rounded-[6px] border px-3 py-1 text-xs font-medium transition-colors duration-150 ${
+                            selected
+                              ? 'border-[#E83708] bg-[#E83708]/15 text-[#EAE6DC]'
+                              : 'border-[#23262B] bg-[#121417] text-[#9E988E] hover:border-[#343942] hover:text-[#EAE6DC]'
                           }`}
                         >
-                          {selected && (
-                            <motion.span
-                              layoutId="prompt-mode-pill"
-                              transition={{ duration: 0.22, ease: EASE_OUT }}
-                              className="absolute inset-0 rounded-full border border-[#E83708]/60 bg-[#E83708]/15"
-                            />
-                          )}
-                          {!selected && (
-                            <span className="absolute inset-0 rounded-full border border-white/[0.07] bg-white/[0.02]" />
-                          )}
-                          <span className="relative z-10">{item.label}</span>
+                          {item.label}
                         </button>
                       );
                     })}
@@ -729,7 +716,7 @@ export default function PromptStudio() {
             )}
           </div>
 
-          <div className="shrink-0 bg-gradient-to-t from-[#121417] via-[#121417] to-transparent px-4 pb-3 pt-2 md:px-6 md:pb-5">
+          <div className="shrink-0 border-t border-[#23262B] bg-[#0B0C0E] px-4 pb-3 pt-2.5 md:px-6 md:pb-5">
             {error && !hasMessages && <p role="alert" className="mx-auto mb-2 max-w-[680px] text-xs text-[#E83708]">{error}</p>}
             <div className="mx-auto max-w-[680px]">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
@@ -744,20 +731,13 @@ export default function PromptStudio() {
                           setDetailLevel(item.id);
                           trackEvent('prompt_studio.detail_select', { detailLevel: item.id });
                         }}
-                        className={`relative rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-150 active:scale-[0.97] ${
-                          selected ? 'text-[#EAE6DC]' : 'text-[#9E988E] hover:text-[#EAE6DC]'
+                        className={`rounded-[6px] border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-150 ${
+                          selected
+                            ? 'border-[#E83708] bg-[#E83708]/15 text-[#EAE6DC]'
+                            : 'border-[#23262B] bg-[#121417] text-[#9E988E] hover:border-[#343942] hover:text-[#EAE6DC]'
                         }`}
                       >
-                        {selected ? (
-                          <motion.span
-                            layoutId="prompt-detail-pill"
-                            transition={{ duration: 0.2, ease: EASE_OUT }}
-                            className="absolute inset-0 rounded-full border border-[#E83708]/60 bg-[#E83708]/15"
-                          />
-                        ) : (
-                          <span className="absolute inset-0 rounded-full border border-white/[0.07] bg-[#181B20]/70" />
-                        )}
-                        <span className="relative z-10">{item.label}</span>
+                        {item.label}
                       </button>
                     );
                   })}
@@ -774,20 +754,13 @@ export default function PromptStudio() {
                           setTargetAi(item.id);
                           trackEvent('prompt_studio.target_ai_select', { targetAi: item.id });
                         }}
-                        className={`relative rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-150 active:scale-[0.97] ${
-                          selected ? 'text-[#EAE6DC]' : 'text-[#9E988E] hover:text-[#EAE6DC]'
+                        className={`rounded-[6px] border px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-150 ${
+                          selected
+                            ? 'border-[#E83708] bg-[#E83708]/15 text-[#EAE6DC]'
+                            : 'border-[#23262B] bg-[#121417] text-[#9E988E] hover:border-[#343942] hover:text-[#EAE6DC]'
                         }`}
                       >
-                        {selected ? (
-                          <motion.span
-                            layoutId="prompt-target-ai-pill"
-                            transition={{ duration: 0.2, ease: EASE_OUT }}
-                            className="absolute inset-0 rounded-full border border-[#E83708]/60 bg-[#E83708]/15"
-                          />
-                        ) : (
-                          <span className="absolute inset-0 rounded-full border border-white/[0.07] bg-[#181B20]/70" />
-                        )}
-                        <span className="relative z-10">{item.label}</span>
+                        {item.label}
                       </button>
                     );
                   })}

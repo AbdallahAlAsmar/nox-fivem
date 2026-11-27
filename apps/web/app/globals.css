@@ -200,61 +200,52 @@ a {
   background: rgba(17, 19, 21, 0.96);
 }
 
-/* Primary Button according to Section 7: Vermilion #E83708 fill, Deep Ink #111315 text */
+/* Primary Button: Vermilion #E83708 fill, Obsidian #0B0C0E text */
 .brand-button-primary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  min-height: 44px;
-  padding: 0.75rem 1.4rem;
-  border: 1px solid transparent;
-  border-radius: 4px;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.625rem 1.125rem;
+  border: 1px solid #E83708;
+  border-radius: 6px;
   background: #E83708;
-  color: #111315;
+  color: #0B0C0E;
   font-family: var(--noxes-font-body);
-  font-size: 0.925rem;
+  font-size: 0.875rem;
   font-weight: 600;
   text-decoration: none;
-  transition: background-color 180ms ease, transform 180ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease;
 }
 
 .brand-button-primary:hover {
   background: #d43106;
-  transform: translateY(-1px);
+  border-color: #d43106;
 }
 
-.brand-button-primary:active {
-  transform: translateY(0);
-}
-
-/* Secondary Button: Carbon surface, 1px Graphite border, Chalk text */
+/* Secondary Button: Solid dark surface, 1px border, Chalk text */
 .brand-button-secondary {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6rem;
-  min-height: 44px;
-  padding: 0.75rem 1.4rem;
-  border: 1px solid #414548;
-  border-radius: 4px;
-  background: #202326;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.625rem 1.125rem;
+  border: 1px solid #2A2E35;
+  border-radius: 6px;
+  background: #141619;
   color: #F4F1E9;
   font-family: var(--noxes-font-body);
-  font-size: 0.925rem;
-  font-weight: 600;
+  font-size: 0.875rem;
+  font-weight: 500;
   text-decoration: none;
-  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+  transition: border-color 150ms ease, background-color 150ms ease;
 }
 
 .brand-button-secondary:hover {
-  border-color: #68665F;
-  background: #282C30;
-  transform: translateY(-1px);
-}
-
-.brand-button-secondary:active {
-  transform: translateY(0);
+  border-color: #414548;
+  background: #1B1E23;
 }
 
 .noxes-hero-grid {
@@ -391,27 +382,34 @@ a {
 
 .brand-ticker {
   overflow: hidden;
-  color: #68665F;
-  font: 600 0.625rem/1 var(--noxes-font-mono);
-  letter-spacing: 0.2em;
+  color: #9E988E;
+  font: 500 0.6875rem/1 var(--noxes-font-mono);
+  letter-spacing: 0.16em;
 }
 
 .brand-ticker-track {
   display: flex;
   width: max-content;
-  animation: brand-ticker 28s linear infinite;
+  animation: brand-ticker-ltr 24s linear infinite;
   will-change: transform;
+}
+
+.brand-ticker:hover .brand-ticker-track {
+  animation-play-state: paused;
 }
 
 .brand-ticker-group {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  gap: 2.5rem;
-  padding-right: 2.5rem;
+  gap: 2rem;
+  padding-right: 2rem;
 }
 
-@keyframes brand-ticker { to { transform: translateX(-50%); } }
+@keyframes brand-ticker-ltr {
+  from { transform: translateX(-50%); }
+  to { transform: translateX(0%); }
+}
 @keyframes brand-orbit { to { transform: rotate(360deg); } }
 @keyframes brand-enter {
   from { opacity: 0; transform: translateY(12px); }

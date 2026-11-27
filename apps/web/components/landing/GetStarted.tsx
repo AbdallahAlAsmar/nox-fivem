@@ -5,23 +5,18 @@ export default function GetStarted() {
   return (
     <section
       id="get-started"
-      className="relative overflow-hidden border-t border-[#414548] bg-[#111315] py-20 text-[#F4F1E9] md:py-24"
+      className="border-t border-[#23262B] bg-[#0B0C0E] py-16 text-[#F4F1E9] md:py-20"
       aria-labelledby="get-started-heading"
     >
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-24 top-0 h-72 w-72 rounded-full bg-[#E83708]/8 blur-[120px]"
-      />
-      <div className="relative mx-auto flex max-w-7xl flex-col gap-8 px-6 md:px-10 lg:flex-row lg:items-end lg:justify-between">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-6 md:px-10 lg:flex-row lg:items-end lg:justify-between">
         <div className="max-w-2xl">
-          <p className="brand-eyebrow">Built for creators. Not consumers.</p>
           <h2
             id="get-started-heading"
-            className="brand-display mt-4 text-4xl font-black uppercase tracking-tight text-[#F4F1E9] md:text-5xl"
+            className="text-3xl font-semibold tracking-[-0.02em] text-[#F4F1E9] md:text-4xl"
           >
             Shape systems. Tell stories. Move worlds.
           </h2>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#B6B0A4] md:text-base">
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9E988E] md:text-base">
             Start structuring prompts immediately in Prompt Studio, or create a workspace to connect your FiveM server.
           </p>
         </div>

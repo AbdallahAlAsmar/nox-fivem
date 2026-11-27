@@ -108,8 +108,7 @@ export default function AdminAnalyticsPage() {
       <div className="mx-auto max-w-6xl space-y-8">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#414548] pb-5">
           <div>
-            <p className="font-mono text-xs uppercase tracking-[0.2em] text-[#E83708]">Admin Telemetry</p>
-            <h1 className="mt-1 flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
+            <h1 className="flex items-center gap-2.5 text-2xl font-semibold tracking-tight">
               <BarChart3 size={22} className="text-[#E83708]" />
               Noxes &amp; Prompt Studio Analytics
             </h1>

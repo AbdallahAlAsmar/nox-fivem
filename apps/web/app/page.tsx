@@ -9,7 +9,7 @@ import ScrollStudio from '@/components/landing/ScrollStudio';
 
 export default function LandingPage() {
   return (
-    <div className="relative isolate min-h-screen bg-[#111315] text-[#F4F1E9]">
+    <div className="relative isolate min-h-screen bg-[#0B0C0E] text-[#F4F1E9]">
       <LandingNav />
       <main className="relative z-10">
         <Hero />

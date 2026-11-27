@@ -77,18 +77,18 @@ export function FeedbackWidget() {
           type="button"
           onClick={handleOpen}
           data-track="feedback.button_click"
-          className="flex items-center gap-2 rounded-full border border-[#414548] bg-[#181A1D]/95 px-3.5 py-2 text-xs font-medium text-[#B6B0A4] shadow-lg backdrop-blur transition-colors hover:border-[#E83708]/60 hover:text-[#F4F1E9]"
+          className="flex items-center gap-2 rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-1.5 text-xs font-medium text-[#9E988E] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition-colors duration-150 hover:border-[#343942] hover:text-[#F4F1E9]"
           aria-label="Send feedback"
         >
           <MessageSquare size={14} className="text-[#E83708]" />
           <span>Feedback</span>
         </button>
       ) : (
-        <div className="w-[320px] rounded-md border border-[#414548] bg-[#181A1D] p-4 shadow-2xl">
+        <div className="w-[320px] rounded-[8px] border border-[#23262B] bg-[#121417] p-4 shadow-[0_2px_8px_rgba(0,0,0,0.35)]">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[#E83708]">Feedback</p>
-              <p className="text-xs text-[#B6B0A4]">Help us improve Noxes</p>
+              <p className="text-sm font-semibold text-[#F4F1E9]">Feedback</p>
+              <p className="text-xs text-[#9E988E]">Help us improve Noxes</p>
             </div>
             <button
               type="button"
