@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { SignInButton, UserButton, useUser } from '@clerk/nextjs';
 import { ArrowLeft, ArrowRight, Check, Copy, Download, FileText, LoaderCircle, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { PromptInput } from '@/components/ui/ai-chat-input';
+import { trackEvent } from '@/lib/analytics';
 
 type FileEntry = { path: string; content: string };
 type Result = { prompt: string; files: FileEntry[]; notes?: string };
@@ -37,6 +38,13 @@ export default function PromptStudio() {
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const visitTrackedRef = useRef(false);
+
+  useEffect(() => {
+    if (!isLoaded || visitTrackedRef.current) return;
+    visitTrackedRef.current = true;
+    trackEvent('prompt_studio.visit', { signedIn: Boolean(isSignedIn) });
+  }, [isLoaded, isSignedIn]);
 
   const refreshConversations = useCallback(async () => {
     if (!isSignedIn) return;
@@ -57,6 +65,9 @@ export default function PromptStudio() {
   }, [messages, busy]);
 
   const startNew = () => {
+    if (messages.length > 0) {
+      trackEvent('prompt_studio.new_prompt', { previousTurns: messages.length });
+    }
     setMessages([]);
     setConversationId(null);
     setError('');
@@ -67,6 +78,7 @@ export default function PromptStudio() {
 
   const openConversation = async (id: string) => {
     setError('');
+    trackEvent('prompt_studio.open_conversation');
     try {
       const response = await fetch(`/api/prompt/conversations/${encodeURIComponent(id)}`, { cache: 'no-store' });
       if (!response.ok) throw new Error('Could not open this conversation.');
@@ -119,11 +131,17 @@ export default function PromptStudio() {
     return false;
   };
 
-  const submit = async (value = text) => {
+  const submit = async (value = text, source: 'custom' | 'suggestion' | 'generate_files' = 'custom') => {
     const message = value.trim();
     if (!message || busy) return;
     setError('');
     setText('');
+    const startedAt = Date.now();
+    trackEvent('prompt_studio.submit', {
+      source,
+      isFollowUp: messages.length > 0,
+      signedIn: Boolean(isSignedIn),
+    });
     const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content: message };
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
@@ -142,18 +160,32 @@ export default function PromptStudio() {
       if (!response.ok) throw new Error(data.error || 'Prompt generation failed. Please try again.');
       if (data.conversationId) setConversationId(data.conversationId);
       if (typeof data.remaining === 'number') setRemaining(data.remaining);
+      const result: Result | null = data.result || null;
+      trackEvent('prompt_studio.generated', {
+        source,
+        signedIn: Boolean(isSignedIn),
+        hasFiles: Boolean(result?.files?.length),
+        fileCount: result?.files?.length ?? 0,
+        durationMs: Date.now() - startedAt,
+      });
       const assistantMessage: Message = {
         id: crypto.randomUUID(),
         role: 'assistant',
         content: data.message || 'Your prompt is ready.',
-        result: data.result || null,
+        result,
       };
       setMessages((current) => [...current, assistantMessage]);
       setActiveFile(null);
       if (isSignedIn) void refreshConversations();
     } catch (err) {
       if (await recoverSavedConversation(message, conversationId)) return;
-      setError(err instanceof Error ? err.message : 'Prompt generation failed. Please try again.');
+      const errMsg = err instanceof Error ? err.message : 'Prompt generation failed. Please try again.';
+      trackEvent('prompt_studio.error', {
+        source,
+        signedIn: Boolean(isSignedIn),
+        error: errMsg.slice(0, 160),
+      });
+      setError(errMsg);
     } finally {
       setBusy(false);
     }
@@ -161,6 +193,7 @@ export default function PromptStudio() {
 
   const copyPrompt = async (prompt: string) => {
     await navigator.clipboard.writeText(prompt);
+    trackEvent('prompt_studio.copy', { signedIn: Boolean(isSignedIn) });
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1600);
   };
@@ -195,7 +228,7 @@ export default function PromptStudio() {
             ) : (
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-[#B6B0A4]">Your chat stays in this session.</span>
-                <SignInButton mode="modal" {...promptStudioRedirect}><button className="brand-button-secondary min-h-10 shrink-0 px-3 text-xs">Sign in</button></SignInButton>
+                <SignInButton mode="modal" {...promptStudioRedirect}><button data-track="prompt_studio.sign_in_click" data-track-label="sidebar" className="brand-button-secondary min-h-10 shrink-0 px-3 text-xs">Sign in</button></SignInButton>
               </div>
             )}
           </div>
@@ -215,7 +248,7 @@ export default function PromptStudio() {
             </div>
           </div>
           <div className="flex items-center gap-3">
-            {isLoaded && !isSignedIn && <SignInButton mode="modal" {...promptStudioRedirect}><button className="brand-button-secondary min-h-10 px-3 text-xs">Sign in</button></SignInButton>}
+            {isLoaded && !isSignedIn && <SignInButton mode="modal" {...promptStudioRedirect}><button data-track="prompt_studio.sign_in_click" data-track-label="header" className="brand-button-secondary min-h-10 px-3 text-xs">Sign in</button></SignInButton>}
             {isLoaded && isSignedIn && <UserButton />}
           </div>
         </header>
@@ -229,7 +262,7 @@ export default function PromptStudio() {
                 <p className="mt-5 max-w-xl text-[15px] leading-7 text-[#B6B0A4]">Start with a rough thought. Lyra turns it into a structured prompt you can use, revise, and keep.</p>
               </div>
               <div className="prompt-enter mt-10 grid gap-2" style={{ animationDelay: '90ms' }}>
-                {suggestions.map((suggestion) => <button key={suggestion} onClick={() => void submit(suggestion)} className="group flex min-h-14 items-center justify-between gap-4 rounded-lg border border-white/[0.08] bg-[#181A1D] px-4 text-left text-sm text-[#B6B0A4] transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-[#E83708]/45 hover:bg-[#202326] hover:text-[#F4F1E9] active:translate-y-0"><span>{suggestion}</span><ArrowRight size={17} className="shrink-0 text-[#68665F] transition-colors group-hover:text-[#E83708]" /></button>)}
+                {suggestions.map((suggestion) => <button key={suggestion} onClick={() => void submit(suggestion, 'suggestion')} className="group flex min-h-14 items-center justify-between gap-4 rounded-lg border border-white/[0.08] bg-[#181A1D] px-4 text-left text-sm text-[#B6B0A4] transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-[#E83708]/45 hover:bg-[#202326] hover:text-[#F4F1E9] active:translate-y-0"><span>{suggestion}</span><ArrowRight size={17} className="shrink-0 text-[#68665F] transition-colors group-hover:text-[#E83708]" /></button>)}
               </div>
               {!isSignedIn && <p className="prompt-enter mt-6 text-xs leading-5 text-[#68665F]" style={{ animationDelay: '170ms' }}>{remaining === null ? '5 guest generations each day' : `${remaining} guest generations left today`} · Sign in to save history and download project files</p>}
             </div>
@@ -239,7 +272,7 @@ export default function PromptStudio() {
                 <article key={message.id} className={`prompt-message mb-8 ${message.role === 'user' ? 'ml-auto max-w-[88%]' : 'max-w-full'}`}>
                   <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[#B6B0A4]">{message.role === 'assistant' ? <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#E83708] text-[#111315]"><Sparkles size={12} /></span> : <span className="h-5 w-5 rounded-full bg-[#414548]" />}{message.role === 'assistant' ? 'Lyra' : 'You'}</div>
                   <div className={`whitespace-pre-wrap text-[15px] leading-7 ${message.role === 'user' ? 'rounded-2xl rounded-tr-sm bg-[#202326] px-4 py-3 text-[#F4F1E9]' : 'text-[#E2DCCE]'}`}>{message.content}</div>
-                  {message.result && <PromptOutput result={message.result} signedIn={Boolean(isSignedIn)} conversationId={conversationId} activeFile={activeFile} setActiveFile={setActiveFile} onCopy={copyPrompt} copied={copied} onGenerateFiles={() => void submit('Please create the relevant project documentation files for the prompt we just made. Keep the optimized prompt intact and return any useful files for download.')} />}
+                  {message.result && <PromptOutput result={message.result} signedIn={Boolean(isSignedIn)} conversationId={conversationId} activeFile={activeFile} setActiveFile={setActiveFile} onCopy={copyPrompt} copied={copied} onGenerateFiles={() => { trackEvent('prompt_studio.generate_files', { signedIn: Boolean(isSignedIn) }); void submit('Please create the relevant project documentation files for the prompt we just made. Keep the optimized prompt intact and return any useful files for download.', 'generate_files'); }} />}
                 </article>
               ))}
               {busy && <div className="mb-8 flex items-center gap-3 text-sm text-[#B6B0A4]"><LoaderCircle size={16} className="animate-spin text-[#E83708]" /> Lyra is shaping your prompt…</div>}
@@ -294,8 +327,8 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
         <section className="border border-[#414548]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#414548] px-4 py-3">
             <div><h2 className="text-sm font-medium text-[#F4F1E9]">Project files <span className="ml-1 text-xs text-[#B6B0A4]">{result.files.length}</span></h2><p className="mt-1 text-xs text-[#B6B0A4]">Markdown documents for your target AI.</p></div>
-            {signedIn && conversationId ? <a href={`/api/prompt/conversations/${encodeURIComponent(conversationId)}/download`} className="brand-button-secondary min-h-11 px-3 text-xs"><Download size={14} /> Download ZIP</a>
-              : <SignInButton mode="modal" {...promptStudioRedirect}><button className="brand-button-secondary min-h-11 px-3 text-xs">Sign in to view files</button></SignInButton>}
+            {signedIn && conversationId ? <a href={`/api/prompt/conversations/${encodeURIComponent(conversationId)}/download`} onClick={() => trackEvent('prompt_studio.download_zip', { fileCount: result.files.length })} className="brand-button-secondary min-h-11 px-3 text-xs"><Download size={14} /> Download ZIP</a>
+              : <SignInButton mode="modal" {...promptStudioRedirect}><button data-track="prompt_studio.sign_in_click" data-track-label="view_files" className="brand-button-secondary min-h-11 px-3 text-xs">Sign in to view files</button></SignInButton>}
           </div>
           {signedIn && <div className="divide-y divide-[#414548]">
             {result.files.map((file) => <div key={file.path}>

@@ -422,3 +422,42 @@ model ResourceInstall {
   @@index([serverId, createdAt])
   @@map("resource_installs")
 }
+
+model AnalyticsEvent {
+  id         String   @id @default(cuid())
+  event      String
+  path       String
+  fromPath   String?
+  referrer   String?
+  visitorId  String
+  sessionId  String
+  userId     String?
+  isSignedIn Boolean  @default(false)
+  properties Json     @default("{}")
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([event, createdAt])
+  @@index([path, createdAt])
+  @@index([visitorId, createdAt])
+  @@index([userId, createdAt])
+  @@map("analytics_events")
+}
+
+model UserFeedback {
+  id        String   @id @default(cuid())
+  category  String   @default("idea")
+  rating    Int?
+  message   String   @db.Text
+  path      String
+  visitorId String?
+  userId    String?
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([path, createdAt])
+  @@index([category, createdAt])
+  @@map("user_feedback")
+}
