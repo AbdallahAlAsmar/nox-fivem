@@ -80,6 +80,27 @@ const REFINEMENTS = [
 
 const GUEST_STORAGE_KEY = 'noxes_prompt_guest_messages_v1';
 
+const DETAIL_LEVELS = [
+  { id: 'basic', label: 'Basic', hint: 'Keep the prompt concise, simple, and ready to paste without unnecessary bloat.' },
+  { id: 'detailed', label: 'Detailed', hint: 'Create a thorough, well-structured prompt with clear sections, constraints, and edge cases.' },
+] as const;
+
+type DetailLevelId = (typeof DETAIL_LEVELS)[number]['id'];
+
+const TARGET_AIS = [
+  { id: 'auto', label: 'Any AI', hint: '' },
+  { id: 'chatgpt', label: 'ChatGPT', hint: 'Tailor the prompt for ChatGPT (clear role, step-by-step instructions, and explicit output format).' },
+  { id: 'claude', label: 'Claude', hint: 'Tailor the prompt for Claude (clear XML/markdown structure, explicit context, and direct constraints).' },
+  { id: 'antigravity', label: 'Antigravity', hint: 'Tailor the prompt for Antigravity agentic coding (clear goal, codebase context, verification steps, and tool-friendly structure).' },
+  { id: 'lovable', label: 'Lovable', hint: 'Tailor the prompt for Lovable app building (clear UI/UX flow, pages, components, data model, and visual style).' },
+  { id: 'cursor', label: 'Cursor', hint: 'Tailor the prompt for Cursor IDE (file-aware instructions, tech stack, architecture rules, and acceptance criteria).' },
+] as const;
+
+type TargetAiId = (typeof TARGET_AIS)[number]['id'];
+
+const EXPLICIT_AI_RE = /\b(chatgpt|gpt-?\d|openai|claude|anthropic|antigravity|anti-gravity|lovable|loveable|cursor)\b/i;
+const EXPLICIT_DETAIL_RE = /\b(basic|simple|short|concise|detailed|thorough|comprehensive|in-depth)\b/i;
+
 const promptStudioRedirect = {
   forceRedirectUrl: '/prompt',
   signUpForceRedirectUrl: '/prompt',
@@ -99,6 +120,8 @@ export default function PromptStudio() {
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const [historyQuery, setHistoryQuery] = useState('');
   const [mode, setMode] = useState<PromptModeId>('general');
+  const [detailLevel, setDetailLevel] = useState<DetailLevelId>('detailed');
+  const [targetAi, setTargetAi] = useState<TargetAiId>('auto');
   const [ratings, setRatings] = useState<Record<string, 'up' | 'down'>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -276,9 +299,22 @@ export default function PromptStudio() {
     const rawMessage = value.trim();
     if (!rawMessage || busy) return;
     const selectedMode = PROMPT_MODES.find((item) => item.id === mode);
-    const shouldAttachModeHint = messages.length === 0 && selectedMode && selectedMode.hint;
-    const payloadMessage = shouldAttachModeHint
-      ? `${rawMessage}\n\n[Focus: ${selectedMode.label}] ${selectedMode.hint}`
+    const selectedDetail = DETAIL_LEVELS.find((item) => item.id === detailLevel);
+    const selectedAi = TARGET_AIS.find((item) => item.id === targetAi);
+
+    const contextHints: string[] = [];
+    if (messages.length === 0 && selectedMode?.hint) {
+      contextHints.push(`[Focus: ${selectedMode.label}] ${selectedMode.hint}`);
+    }
+    if (selectedDetail && !EXPLICIT_DETAIL_RE.test(rawMessage)) {
+      contextHints.push(`[Detail: ${selectedDetail.label}] ${selectedDetail.hint}`);
+    }
+    if (selectedAi && selectedAi.hint && !EXPLICIT_AI_RE.test(rawMessage)) {
+      contextHints.push(`[Target AI: ${selectedAi.label}] ${selectedAi.hint}`);
+    }
+
+    const payloadMessage = contextHints.length > 0
+      ? `${rawMessage}\n\n${contextHints.join('\n')}`
       : rawMessage;
 
     setError('');
@@ -287,6 +323,8 @@ export default function PromptStudio() {
     trackEvent('prompt_studio.submit', {
       source,
       mode,
+      detailLevel,
+      targetAi,
       isFollowUp: messages.length > 0,
       signedIn: Boolean(isSignedIn),
     });
@@ -694,6 +732,68 @@ export default function PromptStudio() {
           <div className="shrink-0 bg-gradient-to-t from-[#121417] via-[#121417] to-transparent px-4 pb-3 pt-2 md:px-6 md:pb-5">
             {error && !hasMessages && <p role="alert" className="mx-auto mb-2 max-w-[680px] text-xs text-[#E83708]">{error}</p>}
             <div className="mx-auto max-w-[680px]">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
+                <div className="flex flex-wrap items-center gap-1">
+                  {DETAIL_LEVELS.map((item) => {
+                    const selected = detailLevel === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setDetailLevel(item.id);
+                          trackEvent('prompt_studio.detail_select', { detailLevel: item.id });
+                        }}
+                        className={`relative rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-150 active:scale-[0.97] ${
+                          selected ? 'text-[#EAE6DC]' : 'text-[#9E988E] hover:text-[#EAE6DC]'
+                        }`}
+                      >
+                        {selected ? (
+                          <motion.span
+                            layoutId="prompt-detail-pill"
+                            transition={{ duration: 0.2, ease: EASE_OUT }}
+                            className="absolute inset-0 rounded-full border border-[#E83708]/60 bg-[#E83708]/15"
+                          />
+                        ) : (
+                          <span className="absolute inset-0 rounded-full border border-white/[0.07] bg-[#181B20]/70" />
+                        )}
+                        <span className="relative z-10">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1">
+                  {TARGET_AIS.map((item) => {
+                    const selected = targetAi === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setTargetAi(item.id);
+                          trackEvent('prompt_studio.target_ai_select', { targetAi: item.id });
+                        }}
+                        className={`relative rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors duration-150 active:scale-[0.97] ${
+                          selected ? 'text-[#EAE6DC]' : 'text-[#9E988E] hover:text-[#EAE6DC]'
+                        }`}
+                      >
+                        {selected ? (
+                          <motion.span
+                            layoutId="prompt-target-ai-pill"
+                            transition={{ duration: 0.2, ease: EASE_OUT }}
+                            className="absolute inset-0 rounded-full border border-[#E83708]/60 bg-[#E83708]/15"
+                          />
+                        ) : (
+                          <span className="absolute inset-0 rounded-full border border-white/[0.07] bg-[#181B20]/70" />
+                        )}
+                        <span className="relative z-10">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <PromptInput
                 ref={inputRef}
                 value={text}
