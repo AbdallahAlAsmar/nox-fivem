@@ -240,6 +240,20 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error('Failed to fetch admin analytics:', error);
-    return NextResponse.json({ error: 'Failed to load analytics' }, { status: 500 });
+    const code = (error as { code?: string })?.code;
+    const message = error instanceof Error ? error.message : 'Unknown error';
+    if (code === 'P2021') {
+      return NextResponse.json(
+        { error: 'Analytics tables do not exist in this database yet. Run the SQL in Supabase or prisma db push.' },
+        { status: 500 }
+      );
+    }
+    if (code === 'P1001' || message.includes("Can't reach database server")) {
+      return NextResponse.json(
+        { error: 'Cannot reach the PostgreSQL database configured in DATABASE_URL.' },
+        { status: 500 }
+      );
+    }
+    return NextResponse.json({ error: `Failed to load analytics: ${message}` }, { status: 500 });
   }
 }
