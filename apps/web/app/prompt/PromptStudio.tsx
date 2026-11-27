@@ -4,20 +4,81 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { SignInButton, UserButton, useUser } from '@clerk/nextjs';
-import { ArrowLeft, ArrowRight, Check, Copy, Download, FileText, LoaderCircle, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { ArrowLeft, ArrowRight, Check, Copy, Download, FileText, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { PromptInput } from '@/components/ui/ai-chat-input';
-import { trackEvent } from '@/lib/analytics';
+import { getVisitorId, trackEvent } from '@/lib/analytics';
 
 type FileEntry = { path: string; content: string };
 type Result = { prompt: string; files: FileEntry[]; notes?: string };
 type Message = { id: string; role: 'user' | 'assistant'; content: string; result?: Result | null };
 type Conversation = { id: string; title: string; updatedAt?: string };
 
-const suggestions = [
-  'Build a personal portfolio site that feels editorial and minimal',
-  'Create a study plan to learn conversational Japanese in 90 days',
-  'Design an onboarding email sequence for a small SaaS launch',
-];
+const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+
+const PROMPT_MODES = [
+  {
+    id: 'general',
+    label: 'General',
+    hint: '',
+    suggestions: [
+      'Build a personal portfolio site that feels editorial and minimal',
+      'Create a 90-day study plan to learn conversational Japanese',
+      'Design a clear, step-by-step onboarding checklist for a new product',
+    ],
+  },
+  {
+    id: 'coding',
+    label: 'Coding / Agent',
+    hint: 'Optimize this as a precise technical / coding prompt with clear constraints, architecture, and acceptance criteria.',
+    suggestions: [
+      'Build a rate-limited Next.js API route with Zod validation and tests',
+      'Refactor a React data table to support server pagination and sorting',
+      'Write a system prompt for a code-review agent that catches security bugs',
+    ],
+  },
+  {
+    id: 'writing',
+    label: 'Writing',
+    hint: 'Optimize this for clear, human, well-structured writing with tone, audience, and format guidance.',
+    suggestions: [
+      'Turn rough product release notes into a concise founder update',
+      'Draft a technical blog post explaining WebSockets without jargon',
+      'Create an editing prompt that removes AI clichés from any draft',
+    ],
+  },
+  {
+    id: 'marketing',
+    label: 'Marketing',
+    hint: 'Optimize this for conversion-focused marketing copy with positioning, audience pain points, and CTA structure.',
+    suggestions: [
+      'Design a 4-email onboarding sequence for a small SaaS launch',
+      'Write hero copy and 3 value pillars for a developer productivity tool',
+      'Create a Product Hunt launch post with tagline, maker comment, and FAQ',
+    ],
+  },
+  {
+    id: 'design',
+    label: 'Design / UI',
+    hint: 'Optimize this for UI/UX or visual design with aesthetic direction, layout hierarchy, and interaction details.',
+    suggestions: [
+      'Design a calm, keyboard-first command palette and settings modal',
+      'Create a mobile-first checkout flow with clear error states',
+      'Specify a dark-mode analytics dashboard with accessible contrast',
+    ],
+  },
+] as const;
+
+type PromptModeId = (typeof PROMPT_MODES)[number]['id'];
+
+const REFINEMENTS = [
+  { label: 'Shorter', instruction: 'Make the optimized prompt more concise and direct while keeping all essential requirements.' },
+  { label: 'Add constraints', instruction: 'Strengthen the optimized prompt with explicit constraints, edge cases, and quality criteria.' },
+  { label: 'System prompt', instruction: 'Rewrite the optimized prompt as a reusable system prompt with role, rules, and output format.' },
+  { label: 'More detail', instruction: 'Expand the optimized prompt with step-by-step structure and concrete examples.' },
+] as const;
+
+const GUEST_STORAGE_KEY = 'noxes_prompt_guest_messages_v1';
 
 const promptStudioRedirect = {
   forceRedirectUrl: '/prompt',
@@ -36,15 +97,52 @@ export default function PromptStudio() {
   const [copied, setCopied] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [activeFile, setActiveFile] = useState<string | null>(null);
+  const [historyQuery, setHistoryQuery] = useState('');
+  const [mode, setMode] = useState<PromptModeId>('general');
+  const [ratings, setRatings] = useState<Record<string, 'up' | 'down'>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
   const visitTrackedRef = useRef(false);
+
+  useEffect(() => {
+    if (window.innerWidth < 768) {
+      setSidebarOpen(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!isLoaded || visitTrackedRef.current) return;
     visitTrackedRef.current = true;
     trackEvent('prompt_studio.visit', { signedIn: Boolean(isSignedIn) });
   }, [isLoaded, isSignedIn]);
+
+  useEffect(() => {
+    if (!isLoaded || isSignedIn || messages.length > 0) return;
+    try {
+      const saved = window.localStorage.getItem(GUEST_STORAGE_KEY);
+      if (!saved) return;
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        setMessages(parsed);
+      }
+    } catch {
+      // Ignore malformed guest cache.
+    }
+  }, [isLoaded, isSignedIn, messages.length]);
+
+  useEffect(() => {
+    if (!isLoaded || isSignedIn) return;
+    try {
+      if (messages.length > 0) {
+        window.localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify(messages.slice(-20)));
+      } else {
+        window.localStorage.removeItem(GUEST_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage quota errors.
+    }
+  }, [isLoaded, isSignedIn, messages]);
 
   const refreshConversations = useCallback(async () => {
     if (!isSignedIn) return;
@@ -65,6 +163,8 @@ export default function PromptStudio() {
   }, [messages, busy]);
 
   const startNew = () => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     if (messages.length > 0) {
       trackEvent('prompt_studio.new_prompt', { previousTurns: messages.length });
     }
@@ -73,12 +173,21 @@ export default function PromptStudio() {
     setError('');
     setText('');
     setActiveFile(null);
+    if (!isSignedIn) {
+      try {
+        window.localStorage.removeItem(GUEST_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors.
+      }
+    }
+    if (window.innerWidth < 768) setSidebarOpen(false);
     inputRef.current?.focus();
   };
 
   const openConversation = async (id: string) => {
     setError('');
     trackEvent('prompt_studio.open_conversation');
+    if (window.innerWidth < 768) setSidebarOpen(false);
     try {
       const response = await fetch(`/api/prompt/conversations/${encodeURIComponent(id)}`, { cache: 'no-store' });
       if (!response.ok) throw new Error('Could not open this conversation.');
@@ -131,27 +240,71 @@ export default function PromptStudio() {
     return false;
   };
 
-  const submit = async (value = text, source: 'custom' | 'suggestion' | 'generate_files' = 'custom') => {
-    const message = value.trim();
-    if (!message || busy) return;
+  const cancelRequest = () => {
+    if (!abortControllerRef.current) return;
+    abortControllerRef.current.abort();
+    abortControllerRef.current = null;
+    setBusy(false);
+    trackEvent('prompt_studio.cancel', { signedIn: Boolean(isSignedIn) });
+  };
+
+  const rateOutput = async (messageId: string, vote: 'up' | 'down') => {
+    if (ratings[messageId] === vote) return;
+    setRatings((prev) => ({ ...prev, [messageId]: vote }));
+    trackEvent('prompt_studio.rate', { vote, signedIn: Boolean(isSignedIn) });
+    try {
+      await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          category: vote === 'up' ? 'praise' : 'other',
+          rating: vote === 'up' ? 5 : 2,
+          message: `Prompt Studio inline rating: ${vote === 'up' ? 'Thumbs up' : 'Thumbs down'}`,
+          path: '/prompt',
+          visitorId: getVisitorId(),
+        }),
+      });
+    } catch {
+      // Non-blocking feedback.
+    }
+  };
+
+  const submit = async (
+    value = text,
+    source: 'custom' | 'suggestion' | 'generate_files' | 'refinement' = 'custom'
+  ) => {
+    const rawMessage = value.trim();
+    if (!rawMessage || busy) return;
+    const selectedMode = PROMPT_MODES.find((item) => item.id === mode);
+    const shouldAttachModeHint = messages.length === 0 && selectedMode && selectedMode.hint;
+    const payloadMessage = shouldAttachModeHint
+      ? `${rawMessage}\n\n[Focus: ${selectedMode.label}] ${selectedMode.hint}`
+      : rawMessage;
+
     setError('');
     setText('');
     const startedAt = Date.now();
     trackEvent('prompt_studio.submit', {
       source,
+      mode,
       isFollowUp: messages.length > 0,
       signedIn: Boolean(isSignedIn),
     });
-    const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content: message };
+    const userMessage: Message = { id: crypto.randomUUID(), role: 'user', content: rawMessage };
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
     setBusy(true);
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
       const response = await fetch('/api/prompt/generate', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
-          message,
+          message: payloadMessage,
           conversationId,
           history: conversationId ? undefined : messages.map(({ role, content, result }) => ({ role, content, result })),
         }),
@@ -163,6 +316,7 @@ export default function PromptStudio() {
       const result: Result | null = data.result || null;
       trackEvent('prompt_studio.generated', {
         source,
+        mode,
         signedIn: Boolean(isSignedIn),
         hasFiles: Boolean(result?.files?.length),
         fileCount: result?.files?.length ?? 0,
@@ -178,15 +332,21 @@ export default function PromptStudio() {
       setActiveFile(null);
       if (isSignedIn) void refreshConversations();
     } catch (err) {
-      if (await recoverSavedConversation(message, conversationId)) return;
+      if ((err as { name?: string })?.name === 'AbortError') {
+        setError('Generation cancelled.');
+        return;
+      }
+      if (await recoverSavedConversation(payloadMessage, conversationId)) return;
       const errMsg = err instanceof Error ? err.message : 'Prompt generation failed. Please try again.';
       trackEvent('prompt_studio.error', {
         source,
+        mode,
         signedIn: Boolean(isSignedIn),
         error: errMsg.slice(0, 160),
       });
       setError(errMsg);
     } finally {
+      abortControllerRef.current = null;
       setBusy(false);
     }
   };
@@ -199,108 +359,362 @@ export default function PromptStudio() {
   };
 
   const hasMessages = messages.length > 0;
+  const activeMode = PROMPT_MODES.find((item) => item.id === mode) ?? PROMPT_MODES[0];
+  const filteredConversations = historyQuery.trim()
+    ? conversations.filter((c) => c.title.toLowerCase().includes(historyQuery.trim().toLowerCase()))
+    : conversations;
 
   return (
-    <main className="prompt-studio flex h-[100dvh] overflow-hidden bg-[#111315] text-[#F4F1E9]">
-      <aside className={`${sidebarOpen ? 'w-[280px]' : 'w-0'} shrink-0 overflow-hidden border-r border-white/[0.07] bg-[#151719] transition-[width] duration-300 ease-out max-md:absolute max-md:inset-y-0 max-md:z-30 ${sidebarOpen ? 'max-md:w-[280px]' : 'max-md:w-0'}`}>
-        <div className="flex h-full w-[280px] flex-col">
-          <div className="flex h-[72px] items-center justify-between px-5">
-            <Link href="/" className="flex items-center gap-2.5" aria-label="Noxes Studio home">
-              <Image src="/brand/noxes-wordmark.svg" width={112} height={34} alt="NOXES" priority />
-            </Link>
-            <button onClick={() => setSidebarOpen(false)} className="flex h-10 w-10 items-center justify-center text-[#B6B0A4] transition-colors hover:bg-white/[0.06] hover:text-[#F4F1E9]" aria-label="Close history sidebar"><PanelLeftClose size={17} /></button>
-          </div>
-          <button onClick={startNew} className="brand-button-primary mx-4 mt-2 h-11 justify-start px-3 text-sm shadow-none transition-transform active:scale-[0.98]">
-            <MessageSquarePlus size={16} /> New prompt
-          </button>
-          <div className="px-5 pb-2 pt-8 text-[11px] font-medium tracking-[0.08em] text-[#68665F]">History</div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-2">
-            {isSignedIn ? conversations.length ? conversations.map((conversation) => (
-              <button key={conversation.id} onClick={() => void openConversation(conversation.id)} className={`mb-1 min-h-11 w-full truncate rounded-md px-3 py-2.5 text-left text-sm transition-colors ${conversation.id === conversationId ? 'bg-white/[0.09] text-[#F4F1E9]' : 'text-[#B6B0A4] hover:bg-white/[0.05] hover:text-[#F4F1E9]'}`}>
-                {conversation.title}
+    <MotionConfig reducedMotion="user">
+      <main className="prompt-studio relative flex h-[100dvh] overflow-hidden bg-[#121417] text-[#EAE6DC]">
+        {/* Soft eye-relaxing ambient top glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,rgba(232,55,8,0.055),transparent)]"
+        />
+
+        {/* Mobile drawer backdrop */}
+        <AnimatePresence>
+          {sidebarOpen && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2, ease: EASE_OUT }}
+              onClick={() => setSidebarOpen(false)}
+              className="fixed inset-0 z-20 bg-black/55 backdrop-blur-[2px] md:hidden"
+            />
+          )}
+        </AnimatePresence>
+
+        <aside
+          className={`${sidebarOpen ? 'w-[252px]' : 'w-0'} relative z-30 shrink-0 overflow-hidden border-r border-white/[0.06] bg-[#16181C] transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.32,0.72,0,1)] max-md:fixed max-md:inset-y-0 max-md:left-0 ${sidebarOpen ? 'max-md:w-[252px]' : 'max-md:w-0 max-md:border-r-0'}`}
+        >
+          <div className="flex h-full w-[252px] flex-col">
+            <div className="flex h-14 items-center justify-between px-4">
+              <Link href="/" className="flex items-center gap-2 transition-opacity hover:opacity-85" aria-label="Noxes Studio home">
+                <Image src="/brand/noxes-wordmark.svg" width={96} height={29} alt="NOXES" priority />
+              </Link>
+              <button
+                onClick={() => setSidebarOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-md text-[#9E988E] transition-colors hover:bg-white/[0.06] hover:text-[#EAE6DC] active:scale-[0.95]"
+                aria-label="Close history sidebar"
+              >
+                <PanelLeftClose size={16} />
               </button>
-            )) : <p className="px-3 py-2 text-xs leading-5 text-[#B6B0A4]">Your saved prompt chats will appear here.</p>
-              : <div className="mx-2 border-t border-[#414548] px-3 py-4 text-xs leading-5 text-[#B6B0A4]">Sign in to keep a searchable history of your prompt projects.</div>}
+            </div>
+
+            <button
+              onClick={startNew}
+              className="mx-3 mt-1 flex h-9 items-center gap-2 rounded-md border border-[#E83708]/40 bg-[#E83708]/12 px-3 text-xs font-medium text-[#EAE6DC] transition-[background-color,border-color,transform] duration-150 hover:border-[#E83708]/70 hover:bg-[#E83708]/20 active:scale-[0.97]"
+            >
+              <MessageSquarePlus size={14} className="text-[#E83708]" /> New prompt
+            </button>
+
+            <div className="px-4 pb-1.5 pt-5 text-[10px] font-medium uppercase tracking-[0.12em] text-[#6E6B64]">History</div>
+            {isSignedIn && conversations.length > 0 && (
+              <div className="px-3 pb-2">
+                <div className="relative">
+                  <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[#6E6B64]" />
+                  <input
+                    type="text"
+                    value={historyQuery}
+                    onChange={(e) => setHistoryQuery(e.target.value)}
+                    placeholder="Search prompts…"
+                    className="h-8 w-full rounded-md border border-white/[0.07] bg-[#121417] pl-7 pr-2.5 text-xs text-[#EAE6DC] placeholder:text-[#6E6B64] transition-colors focus:border-[#E83708]/50 focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="min-h-0 flex-1 overflow-y-auto px-2">
+              {isSignedIn ? (
+                filteredConversations.length ? (
+                  filteredConversations.map((conversation) => (
+                    <button
+                      key={conversation.id}
+                      onClick={() => void openConversation(conversation.id)}
+                      className={`mb-0.5 w-full truncate rounded-md px-2.5 py-2 text-left text-xs transition-colors duration-150 active:scale-[0.98] ${
+                        conversation.id === conversationId
+                          ? 'bg-white/[0.08] font-medium text-[#EAE6DC]'
+                          : 'text-[#9E988E] hover:bg-white/[0.04] hover:text-[#EAE6DC]'
+                      }`}
+                    >
+                      {conversation.title}
+                    </button>
+                  ))
+                ) : (
+                  <p className="px-2.5 py-2 text-xs leading-5 text-[#6E6B64]">
+                    {conversations.length ? 'No matching prompts.' : 'Your saved prompt chats will appear here.'}
+                  </p>
+                )
+              ) : (
+                <div className="mx-1 mt-1 rounded-md border border-white/[0.06] bg-[#121417]/60 px-3 py-3 text-xs leading-5 text-[#9E988E]">
+                  Sign in to keep a searchable history of your prompt projects.
+                </div>
+              )}
+            </div>
+
+            <div className="border-t border-white/[0.06] p-3">
+              {isSignedIn ? (
+                <div className="flex items-center gap-2.5 text-xs text-[#9E988E]">
+                  <UserButton /> <span className="truncate">Signed in · history saved</span>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#9E988E]">Saved in this browser</span>
+                  <SignInButton mode="modal" {...promptStudioRedirect}>
+                    <button
+                      data-track="prompt_studio.sign_in_click"
+                      data-track-label="sidebar"
+                      className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:bg-white/[0.08] active:scale-[0.97]"
+                    >
+                      Sign in
+                    </button>
+                  </SignInButton>
+                </div>
+              )}
+            </div>
           </div>
-          <div className="border-t border-white/[0.07] p-4">
-            {isSignedIn ? (
-              <div className="flex items-center gap-3 text-xs text-[#B6B0A4]"><UserButton /> <span>Signed in · history is saved</span></div>
+        </aside>
+
+        <section className="relative z-10 flex min-w-0 flex-1 flex-col">
+          <header className="flex h-14 shrink-0 items-center justify-between border-b border-white/[0.05] px-4 md:px-6">
+            <div className="flex items-center gap-3">
+              {!sidebarOpen && (
+                <button
+                  onClick={() => setSidebarOpen(true)}
+                  className="flex h-8 w-8 items-center justify-center rounded-md text-[#9E988E] transition-colors hover:bg-white/[0.06] hover:text-[#EAE6DC] active:scale-[0.95]"
+                  aria-label="Open history sidebar"
+                >
+                  <PanelLeftOpen size={16} />
+                </button>
+              )}
+              <div className="flex items-center gap-2.5">
+                <Link href="/ai-studio" className="inline-flex items-center gap-1 text-xs text-[#6E6B64] transition-colors hover:text-[#E83708]">
+                  <ArrowLeft aria-hidden="true" size={12} /> AI Studio
+                </Link>
+                <span className="text-white/[0.12]">/</span>
+                <span className="text-xs font-medium text-[#EAE6DC]">Prompt Studio</span>
+                <span className="hidden rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-0.5 text-[10px] text-[#9E988E] sm:inline-block">
+                  {activeMode.label}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              {isLoaded && !isSignedIn && (
+                <SignInButton mode="modal" {...promptStudioRedirect}>
+                  <button
+                    data-track="prompt_studio.sign_in_click"
+                    data-track-label="header"
+                    className="rounded-md border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-[#EAE6DC] transition-colors hover:bg-white/[0.08] active:scale-[0.97]"
+                  >
+                    Sign in
+                  </button>
+                </SignInButton>
+              )}
+              {isLoaded && isSignedIn && <UserButton />}
+            </div>
+          </header>
+
+          <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
+            {!hasMessages ? (
+              <div className="mx-auto flex min-h-full max-w-[680px] flex-col justify-center px-5 pb-12 pt-6 md:px-8">
+                <motion.div
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, ease: EASE_OUT }}
+                >
+                  <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-lg border border-[#E83708]/30 bg-[#E83708]/10 text-[#E83708]">
+                    <Sparkles size={17} />
+                  </div>
+                  <h1 className="max-w-xl text-balance font-sans text-2xl font-semibold leading-[1.2] tracking-[-0.03em] text-[#EAE6DC] md:text-[2rem]">
+                    What do you want to create?
+                  </h1>
+                  <p className="mt-2.5 max-w-lg text-[14px] leading-6 text-[#9E988E]">
+                    Start with a rough thought. Lyra shapes it into a structured prompt you can refine and keep.
+                  </p>
+
+                  <div className="mt-5 flex flex-wrap gap-1.5">
+                    {PROMPT_MODES.map((item) => {
+                      const selected = mode === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setMode(item.id);
+                            trackEvent('prompt_studio.mode_select', { mode: item.id });
+                          }}
+                          className={`relative rounded-full px-3 py-1 text-xs font-medium transition-colors duration-150 active:scale-[0.97] ${
+                            selected ? 'text-[#EAE6DC]' : 'text-[#9E988E] hover:text-[#EAE6DC]'
+                          }`}
+                        >
+                          {selected && (
+                            <motion.span
+                              layoutId="prompt-mode-pill"
+                              transition={{ duration: 0.22, ease: EASE_OUT }}
+                              className="absolute inset-0 rounded-full border border-[#E83708]/60 bg-[#E83708]/15"
+                            />
+                          )}
+                          {!selected && (
+                            <span className="absolute inset-0 rounded-full border border-white/[0.07] bg-white/[0.02]" />
+                          )}
+                          <span className="relative z-10">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+
+                <AnimatePresence mode="wait">
+                  <motion.div
+                    key={activeMode.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.2, ease: EASE_OUT }}
+                    className="mt-6 grid gap-2"
+                  >
+                    {activeMode.suggestions.map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        onClick={() => void submit(suggestion, 'suggestion')}
+                        className="group flex min-h-11 items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#181B20]/80 px-3.5 py-2.5 text-left text-[13px] text-[#9E988E] transition-[background-color,border-color,color,transform] duration-150 hover:border-[#E83708]/40 hover:bg-[#1E2228] hover:text-[#EAE6DC] active:scale-[0.99]"
+                      >
+                        <span>{suggestion}</span>
+                        <ArrowRight size={15} className="shrink-0 text-[#6E6B64] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-[#E83708]" />
+                      </button>
+                    ))}
+                  </motion.div>
+                </AnimatePresence>
+
+                {!isSignedIn && (
+                  <p className="mt-4 text-[11px] leading-5 text-[#6E6B64]">
+                    {remaining === null ? '5 guest generations each day' : `${remaining} guest generations left today`} · Sign in to save history and download project files
+                  </p>
+                )}
+              </div>
             ) : (
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-[#B6B0A4]">Your chat stays in this session.</span>
-                <SignInButton mode="modal" {...promptStudioRedirect}><button data-track="prompt_studio.sign_in_click" data-track-label="sidebar" className="brand-button-secondary min-h-10 shrink-0 px-3 text-xs">Sign in</button></SignInButton>
+              <div className="mx-auto max-w-[680px] px-4 pb-24 pt-6 md:px-8 md:pt-8">
+                {messages.map((message) => (
+                  <motion.article
+                    key={message.id}
+                    initial={{ opacity: 0, y: 8, scale: 0.99 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.24, ease: EASE_OUT }}
+                    className={`mb-6 ${message.role === 'user' ? 'ml-auto max-w-[85%]' : 'max-w-full'}`}
+                  >
+                    <div className="mb-1.5 flex items-center gap-2 text-[11px] font-medium text-[#9E988E]">
+                      {message.role === 'assistant' ? (
+                        <span className="flex h-4 w-4 items-center justify-center rounded bg-[#E83708] text-[#121417]">
+                          <Sparkles size={10} />
+                        </span>
+                      ) : (
+                        <span className="h-4 w-4 rounded-full bg-[#3A3E44]" />
+                      )}
+                      {message.role === 'assistant' ? 'Lyra' : 'You'}
+                    </div>
+                    <div
+                      className={`whitespace-pre-wrap text-[14px] leading-6 ${
+                        message.role === 'user'
+                          ? 'rounded-xl rounded-tr-sm border border-white/[0.06] bg-[#1B1E23] px-3.5 py-2.5 text-[#EAE6DC]'
+                          : 'text-[#D8D3C7]'
+                      }`}
+                    >
+                      {message.content}
+                    </div>
+                    {message.result && (
+                      <PromptOutput
+                        result={message.result}
+                        signedIn={Boolean(isSignedIn)}
+                        conversationId={conversationId}
+                        activeFile={activeFile}
+                        setActiveFile={setActiveFile}
+                        onCopy={copyPrompt}
+                        copied={copied}
+                        busy={busy}
+                        rating={ratings[message.id]}
+                        onRate={(vote) => void rateOutput(message.id, vote)}
+                        onRefine={(instruction, label) => {
+                          trackEvent('prompt_studio.refine_click', { label });
+                          void submit(instruction, 'refinement');
+                        }}
+                        onGenerateFiles={() => {
+                          trackEvent('prompt_studio.generate_files', { signedIn: Boolean(isSignedIn) });
+                          void submit('Please create the relevant project documentation files for the prompt we just made. Keep the optimized prompt intact and return any useful files for download.', 'generate_files');
+                        }}
+                      />
+                    )}
+                  </motion.article>
+                ))}
+
+                <AnimatePresence>
+                  {busy && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.18, ease: EASE_OUT }}
+                      className="mb-6 flex items-center justify-between gap-3 rounded-lg border border-white/[0.07] bg-[#181B20] px-3.5 py-2.5 text-xs text-[#9E988E]"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <span className="flex items-center gap-1" aria-hidden="true">
+                          <span className="prompt-pulse-dot h-1.5 w-1.5 rounded-full bg-[#E83708]" />
+                          <span className="prompt-pulse-dot h-1.5 w-1.5 rounded-full bg-[#E83708]" style={{ animationDelay: '180ms' }} />
+                          <span className="prompt-pulse-dot h-1.5 w-1.5 rounded-full bg-[#E83708]" style={{ animationDelay: '360ms' }} />
+                        </span>
+                        Lyra is shaping your prompt…
+                      </span>
+                      <button
+                        type="button"
+                        onClick={cancelRequest}
+                        className="inline-flex items-center gap-1.5 rounded border border-white/[0.1] px-2.5 py-1 text-[11px] text-[#EAE6DC] transition-colors hover:border-[#E83708] hover:text-[#E83708] active:scale-[0.96]"
+                      >
+                        <Square size={10} className="fill-current" /> Stop
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {error && (
+                  <div role="alert" className="mb-5 rounded-r border-l-2 border-[#E83708] bg-[#E83708]/[0.06] px-3.5 py-2 text-xs leading-5 text-[#EAE6DC]">
+                    {error}
+                    {error.includes('Sign in') && (
+                      <SignInButton mode="modal" {...promptStudioRedirect}>
+                        <button className="ml-2 underline underline-offset-4">Sign in</button>
+                      </SignInButton>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
-        </div>
-      </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[72px] shrink-0 items-center justify-between px-5 md:px-8">
-          <div className="flex items-center gap-4">
-            {!sidebarOpen && <button onClick={() => setSidebarOpen(true)} className="flex h-10 w-10 items-center justify-center text-[#B6B0A4] hover:bg-white/[0.05] hover:text-[#F4F1E9]" aria-label="Open history sidebar"><PanelLeftOpen size={18} /></button>}
-            <div>
-              <Link href="/ai-studio" className="inline-flex items-center gap-1.5 text-xs font-medium text-[#68665F] transition-colors hover:text-[#E83708]">
-                <ArrowLeft aria-hidden="true" size={13} /> AI Studio
-              </Link>
-              <p className="mt-1 text-sm font-medium">Prompt Studio</p>
-              <p className="mt-0.5 text-xs text-[#68665F]">Your prompt workspace</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {isLoaded && !isSignedIn && <SignInButton mode="modal" {...promptStudioRedirect}><button data-track="prompt_studio.sign_in_click" data-track-label="header" className="brand-button-secondary min-h-10 px-3 text-xs">Sign in</button></SignInButton>}
-            {isLoaded && isSignedIn && <UserButton />}
-          </div>
-        </header>
-
-        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-          {!hasMessages ? (
-            <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center px-6 pb-24 pt-8 md:px-12">
-              <div className="prompt-enter">
-                <div className="mb-6 flex h-12 w-12 items-center justify-center rounded-xl border border-[#E83708]/35 bg-[#E83708]/10 text-[#E83708]"><Sparkles size={21} /></div>
-                <h1 className="max-w-2xl text-balance font-sans text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.045em] text-[#F4F1E9] md:text-[3.75rem]">What do you want to create?</h1>
-                <p className="mt-5 max-w-xl text-[15px] leading-7 text-[#B6B0A4]">Start with a rough thought. Lyra turns it into a structured prompt you can use, revise, and keep.</p>
+          <div className="shrink-0 bg-gradient-to-t from-[#121417] via-[#121417] to-transparent px-4 pb-3 pt-2 md:px-6 md:pb-5">
+            {error && !hasMessages && <p role="alert" className="mx-auto mb-2 max-w-[680px] text-xs text-[#E83708]">{error}</p>}
+            <div className="mx-auto max-w-[680px]">
+              <PromptInput
+                ref={inputRef}
+                value={text}
+                onChange={setText}
+                onSubmit={(message) => void submit(message)}
+                disabled={busy}
+                isSubmitting={busy}
+              />
+              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-[11px] leading-4 text-[#6E6B64]">
+                <span>{!isSignedIn && `Saved locally in browser · ${remaining === null ? '5 free turns/day' : `${remaining} left today`}`}</span>
+                <span>AI can make mistakes. Review before use.</span>
               </div>
-              <div className="prompt-enter mt-10 grid gap-2" style={{ animationDelay: '90ms' }}>
-                {suggestions.map((suggestion) => <button key={suggestion} onClick={() => void submit(suggestion, 'suggestion')} className="group flex min-h-14 items-center justify-between gap-4 rounded-lg border border-white/[0.08] bg-[#181A1D] px-4 text-left text-sm text-[#B6B0A4] transition-[background-color,border-color,color,transform] duration-200 hover:-translate-y-0.5 hover:border-[#E83708]/45 hover:bg-[#202326] hover:text-[#F4F1E9] active:translate-y-0"><span>{suggestion}</span><ArrowRight size={17} className="shrink-0 text-[#68665F] transition-colors group-hover:text-[#E83708]" /></button>)}
-              </div>
-              {!isSignedIn && <p className="prompt-enter mt-6 text-xs leading-5 text-[#68665F]" style={{ animationDelay: '170ms' }}>{remaining === null ? '5 guest generations each day' : `${remaining} guest generations left today`} · Sign in to save history and download project files</p>}
             </div>
-          ) : (
-            <div className="mx-auto max-w-3xl px-5 pb-44 pt-8 md:px-12 md:pt-12">
-              {messages.map((message) => (
-                <article key={message.id} className={`prompt-message mb-8 ${message.role === 'user' ? 'ml-auto max-w-[88%]' : 'max-w-full'}`}>
-                  <div className="mb-2 flex items-center gap-2 text-xs font-medium text-[#B6B0A4]">{message.role === 'assistant' ? <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#E83708] text-[#111315]"><Sparkles size={12} /></span> : <span className="h-5 w-5 rounded-full bg-[#414548]" />}{message.role === 'assistant' ? 'Lyra' : 'You'}</div>
-                  <div className={`whitespace-pre-wrap text-[15px] leading-7 ${message.role === 'user' ? 'rounded-2xl rounded-tr-sm bg-[#202326] px-4 py-3 text-[#F4F1E9]' : 'text-[#E2DCCE]'}`}>{message.content}</div>
-                  {message.result && <PromptOutput result={message.result} signedIn={Boolean(isSignedIn)} conversationId={conversationId} activeFile={activeFile} setActiveFile={setActiveFile} onCopy={copyPrompt} copied={copied} onGenerateFiles={() => { trackEvent('prompt_studio.generate_files', { signedIn: Boolean(isSignedIn) }); void submit('Please create the relevant project documentation files for the prompt we just made. Keep the optimized prompt intact and return any useful files for download.', 'generate_files'); }} />}
-                </article>
-              ))}
-              {busy && <div className="mb-8 flex items-center gap-3 text-sm text-[#B6B0A4]"><LoaderCircle size={16} className="animate-spin text-[#E83708]" /> Lyra is shaping your prompt…</div>}
-              {error && <div role="alert" className="mb-6 border-l-2 border-[#E83708] px-4 py-2 text-sm leading-6 text-[#F4F1E9]">{error}{error.includes('Sign in') && <SignInButton mode="modal" {...promptStudioRedirect}><button className="ml-2 underline underline-offset-4">Sign in</button></SignInButton>}</div>}
-            </div>
-          )}
-        </div>
-
-        <div className="shrink-0 bg-[#111315] px-4 pb-4 pt-3 md:px-8 md:pb-6">
-          {error && !hasMessages && <p role="alert" className="mx-auto mb-2 max-w-3xl text-xs text-[#F4F1E9]">{error}</p>}
-          <div className="mx-auto max-w-3xl">
-            <PromptInput
-              ref={inputRef}
-              value={text}
-              onChange={setText}
-              onSubmit={(message) => void submit(message)}
-              disabled={busy}
-              isSubmitting={busy}
-            />
-            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-xs leading-5 text-[#68665F]"><span>{!isSignedIn && `Guest chats are not saved. ${remaining === null ? '5 free turns per day.' : `${remaining} left today.`}`}</span><span>AI can make mistakes. Review before use.</span></div>
           </div>
-        </div>
-      </section>
-    </main>
+        </section>
+      </main>
+    </MotionConfig>
   );
 }
 
-function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveFile, onCopy, onGenerateFiles, copied }: {
+function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveFile, onCopy, onGenerateFiles, onRefine, onRate, rating, busy, copied }: {
   result: Result;
   signedIn: boolean;
   conversationId: string | null;
@@ -308,36 +722,173 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
   setActiveFile: (path: string | null) => void;
   onCopy: (prompt: string) => void;
   onGenerateFiles: () => void;
+  onRefine: (instruction: string, label: string) => void;
+  onRate: (vote: 'up' | 'down') => void;
+  rating?: 'up' | 'down';
+  busy: boolean;
   copied: boolean;
 }) {
+  const [copiedFile, setCopiedFile] = useState<string | null>(null);
+
+  const copyFileContent = async (path: string, content: string) => {
+    await navigator.clipboard.writeText(content);
+    trackEvent('prompt_studio.copy_file', { path });
+    setCopiedFile(path);
+    window.setTimeout(() => setCopiedFile((cur) => (cur === path ? null : cur)), 1600);
+  };
+
   return (
-    <div className="mt-7 space-y-5">
-      <section className="border border-[#68665F] bg-[#181A1D]">
-        <div className="flex min-h-14 items-center justify-between border-b border-[#414548] px-4 py-2">
-          <div className="flex items-center gap-2 text-sm font-medium text-[#F4F1E9]"><span className="h-2 w-2 bg-[#E83708]" />Your optimized prompt</div>
-          <button onClick={() => void onCopy(result.prompt)} className="flex min-h-10 items-center gap-1.5 px-2 text-xs text-[#B6B0A4] hover:text-[#F4F1E9]">{copied ? <Check size={14} /> : <Copy size={14} />}{copied ? 'Copied' : 'Copy'}</button>
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.24, ease: EASE_OUT }}
+      className="mt-4 space-y-3.5"
+    >
+      <section className="overflow-hidden rounded-lg border border-white/[0.1] bg-[#181B20]">
+        <div className="flex h-11 items-center justify-between border-b border-white/[0.07] px-3.5">
+          <div className="flex items-center gap-2 text-xs font-medium text-[#EAE6DC]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#E83708]" />
+            Your optimized prompt
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => onRate('up')}
+              aria-label="Helpful prompt"
+              className={`flex h-7 w-7 items-center justify-center rounded transition-colors active:scale-[0.94] ${rating === 'up' ? 'bg-[#E83708]/20 text-[#E83708]' : 'text-[#6E6B64] hover:text-[#EAE6DC]'}`}
+            >
+              <ThumbsUp size={13} />
+            </button>
+            <button
+              type="button"
+              onClick={() => onRate('down')}
+              aria-label="Needs improvement"
+              className={`flex h-7 w-7 items-center justify-center rounded transition-colors active:scale-[0.94] ${rating === 'down' ? 'bg-[#E83708]/20 text-[#E83708]' : 'text-[#6E6B64] hover:text-[#EAE6DC]'}`}
+            >
+              <ThumbsDown size={13} />
+            </button>
+            <button
+              onClick={() => void onCopy(result.prompt)}
+              className="flex h-7 items-center gap-1.5 rounded px-2 text-xs text-[#9E988E] transition-colors hover:bg-white/[0.05] hover:text-[#EAE6DC] active:scale-[0.96]"
+            >
+              {copied ? <Check size={13} className="text-[#E83708]" /> : <Copy size={13} />}
+              {copied ? 'Copied' : 'Copy'}
+            </button>
+          </div>
         </div>
-        <pre className="max-h-[520px] overflow-auto whitespace-pre-wrap break-words px-4 py-5 font-sans text-sm leading-7 text-[#F4F1E9]">{result.prompt}</pre>
+        <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-4 py-3.5 font-sans text-[13.5px] leading-6 text-[#EAE6DC]">
+          {result.prompt}
+        </pre>
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] bg-[#15181C] px-3.5 py-2">
+          <span className="mr-1 text-[11px] text-[#6E6B64]">Refine:</span>
+          {REFINEMENTS.map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              disabled={busy}
+              onClick={() => onRefine(item.instruction, item.label)}
+              className="rounded-md border border-white/[0.07] bg-[#1A1D22] px-2.5 py-1 text-[11px] text-[#9E988E] transition-colors hover:border-[#E83708]/50 hover:text-[#EAE6DC] active:scale-[0.97] disabled:opacity-50"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </section>
 
-      {result.notes && <p className="text-sm leading-6 text-[#B6B0A4]">{result.notes}</p>}
-      {!signedIn && <div className="flex flex-wrap items-center justify-between gap-3 border border-[#414548] px-4 py-4"><div><p className="text-sm text-[#F4F1E9]">Need project files for this prompt?</p><p className="mt-1 text-xs leading-5 text-[#B6B0A4]">Sign in to generate documentation, keep prompt history, and download a ZIP.</p></div><SignInButton mode="modal" {...promptStudioRedirect}><button className="brand-button-secondary min-h-11 shrink-0 px-4 text-xs">Sign in</button></SignInButton></div>}
-      {signedIn && result.files.length === 0 && <button onClick={onGenerateFiles} className="brand-button-secondary min-h-11 px-4 text-xs">Generate supporting files</button>}
-      {result.files.length > 0 && (
-        <section className="border border-[#414548]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#414548] px-4 py-3">
-            <div><h2 className="text-sm font-medium text-[#F4F1E9]">Project files <span className="ml-1 text-xs text-[#B6B0A4]">{result.files.length}</span></h2><p className="mt-1 text-xs text-[#B6B0A4]">Markdown documents for your target AI.</p></div>
-            {signedIn && conversationId ? <a href={`/api/prompt/conversations/${encodeURIComponent(conversationId)}/download`} onClick={() => trackEvent('prompt_studio.download_zip', { fileCount: result.files.length })} className="brand-button-secondary min-h-11 px-3 text-xs"><Download size={14} /> Download ZIP</a>
-              : <SignInButton mode="modal" {...promptStudioRedirect}><button data-track="prompt_studio.sign_in_click" data-track-label="view_files" className="brand-button-secondary min-h-11 px-3 text-xs">Sign in to view files</button></SignInButton>}
+      {result.notes && <p className="text-xs leading-5 text-[#9E988E]">{result.notes}</p>}
+
+      {!signedIn && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.08] bg-[#16181C] px-3.5 py-3">
+          <div>
+            <p className="text-xs font-medium text-[#EAE6DC]">Need project files for this prompt?</p>
+            <p className="mt-0.5 text-[11px] leading-4 text-[#9E988E]">Sign in to generate documentation, keep prompt history, and download a ZIP.</p>
           </div>
-          {signedIn && <div className="divide-y divide-[#414548]">
-            {result.files.map((file) => <div key={file.path}>
-              <button onClick={() => setActiveFile(activeFile === file.path ? null : file.path)} className="flex min-h-12 w-full items-center gap-2 px-4 py-3 text-left text-sm text-[#B6B0A4] hover:bg-white/[0.025] hover:text-[#F4F1E9]"><FileText size={14} className="text-[#E83708]" />{file.path}</button>
-              {activeFile === file.path && <pre className="max-h-80 overflow-auto border-t border-[#414548] bg-[#111315] p-4 text-xs leading-6 text-[#B6B0A4]">{file.content}</pre>}
-            </div>)}
-          </div>}
+          <SignInButton mode="modal" {...promptStudioRedirect}>
+            <button className="rounded-md border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:bg-white/[0.08] active:scale-[0.97]">
+              Sign in
+            </button>
+          </SignInButton>
+        </div>
+      )}
+
+      {signedIn && result.files.length === 0 && (
+        <button
+          onClick={onGenerateFiles}
+          className="rounded-md border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:bg-white/[0.08] active:scale-[0.97]"
+        >
+          Generate supporting files
+        </button>
+      )}
+
+      {result.files.length > 0 && (
+        <section className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#16181C]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-3.5 py-2.5">
+            <div>
+              <h2 className="text-xs font-medium text-[#EAE6DC]">
+                Project files <span className="ml-1 text-[#9E988E]">{result.files.length}</span>
+              </h2>
+              <p className="mt-0.5 text-[11px] text-[#6E6B64]">Markdown documents for your target AI.</p>
+            </div>
+            {signedIn && conversationId ? (
+              <a
+                href={`/api/prompt/conversations/${encodeURIComponent(conversationId)}/download`}
+                onClick={() => trackEvent('prompt_studio.download_zip', { fileCount: result.files.length })}
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:bg-white/[0.08] active:scale-[0.97]"
+              >
+                <Download size={13} /> Download ZIP
+              </a>
+            ) : (
+              <SignInButton mode="modal" {...promptStudioRedirect}>
+                <button
+                  data-track="prompt_studio.sign_in_click"
+                  data-track-label="view_files"
+                  className="rounded-md border border-white/[0.1] bg-white/[0.04] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:bg-white/[0.08] active:scale-[0.97]"
+                >
+                  Sign in to view files
+                </button>
+              </SignInButton>
+            )}
+          </div>
+          {signedIn && (
+            <div className="divide-y divide-white/[0.06]">
+              {result.files.map((file) => (
+                <div key={file.path}>
+                  <div className="flex items-center justify-between pr-2.5 transition-colors hover:bg-white/[0.025]">
+                    <button
+                      onClick={() => setActiveFile(activeFile === file.path ? null : file.path)}
+                      className="flex min-h-10 flex-1 items-center gap-2 px-3.5 py-2 text-left text-xs text-[#9E988E] hover:text-[#EAE6DC]"
+                    >
+                      <FileText size={13} className="text-[#E83708]" />
+                      {file.path}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void copyFileContent(file.path, file.content)}
+                      className="flex h-7 items-center gap-1 rounded px-2 text-[11px] text-[#9E988E] transition-colors hover:text-[#EAE6DC] active:scale-[0.96]"
+                    >
+                      {copiedFile === file.path ? <Check size={12} className="text-[#E83708]" /> : <Copy size={12} />}
+                      {copiedFile === file.path ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <AnimatePresence initial={false}>
+                    {activeFile === file.path && (
+                      <motion.pre
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        transition={{ duration: 0.16, ease: EASE_OUT }}
+                        className="max-h-72 overflow-auto border-t border-white/[0.06] bg-[#121417] p-3.5 text-xs leading-5 text-[#9E988E]"
+                      >
+                        {file.content}
+                      </motion.pre>
+                    )}
+                  </AnimatePresence>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       )}
-    </div>
+    </motion.div>
   );
 }
