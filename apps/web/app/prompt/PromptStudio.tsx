@@ -83,6 +83,11 @@ const GUEST_STORAGE_KEY = 'noxes_prompt_guest_messages_v1';
 const DETAIL_LEVELS = [
   { id: 'basic', label: 'Basic', hint: 'Keep the prompt concise, simple, and ready to paste without unnecessary bloat.' },
   { id: 'detailed', label: 'Detailed', hint: 'Create a thorough, well-structured prompt with clear sections, constraints, and edge cases.' },
+  {
+    id: 'grill',
+    label: 'Grill me',
+    hint: 'ACTIVATE GRILL ME SKILL: Interview me in rounds (status="clarifying", empty prompt/files) walking down the design tree of my project/idea. Ask numbered questions (Q1, Q2, ...) with a concrete "-> Recommended: ..." answer for each so I can reply "yes" to accept defaults or answer specifically. Keep grilling across rounds until every key ambiguity is resolved or I tell you to generate.',
+  },
 ] as const;
 
 type DetailLevelId = (typeof DETAIL_LEVELS)[number]['id'];
@@ -122,6 +127,7 @@ export default function PromptStudio() {
   const [mode, setMode] = useState<PromptModeId>('general');
   const [detailLevel, setDetailLevel] = useState<DetailLevelId>('detailed');
   const [targetAi, setTargetAi] = useState<TargetAiId>('auto');
+  const [clarifying, setClarifying] = useState(false);
   const [ratings, setRatings] = useState<Record<string, 'up' | 'down'>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -195,6 +201,7 @@ export default function PromptStudio() {
     setConversationId(null);
     setError('');
     setText('');
+    setClarifying(false);
     setActiveFile(null);
     if (!isSignedIn) {
       try {
@@ -302,11 +309,14 @@ export default function PromptStudio() {
     const selectedDetail = DETAIL_LEVELS.find((item) => item.id === detailLevel);
     const selectedAi = TARGET_AIS.find((item) => item.id === targetAi);
 
+    const isGrillMe = detailLevel === 'grill';
     const contextHints: string[] = [];
     if (messages.length === 0 && selectedMode?.hint) {
       contextHints.push(`[Focus: ${selectedMode.label}] ${selectedMode.hint}`);
     }
-    if (selectedDetail && !EXPLICIT_DETAIL_RE.test(rawMessage)) {
+    if (isGrillMe) {
+      contextHints.push(`[Grill Me Skill] ${selectedDetail?.hint}`);
+    } else if (selectedDetail && !EXPLICIT_DETAIL_RE.test(rawMessage)) {
       contextHints.push(`[Detail: ${selectedDetail.label}] ${selectedDetail.hint}`);
     }
     if (selectedAi && selectedAi.hint && !EXPLICIT_AI_RE.test(rawMessage)) {
@@ -319,11 +329,13 @@ export default function PromptStudio() {
 
     setError('');
     setText('');
+    setClarifying(false);
     const startedAt = Date.now();
     trackEvent('prompt_studio.submit', {
       source,
       mode,
       detailLevel,
+      grillMe: isGrillMe,
       targetAi,
       isFollowUp: messages.length > 0,
       signedIn: Boolean(isSignedIn),
@@ -343,6 +355,7 @@ export default function PromptStudio() {
         signal: controller.signal,
         body: JSON.stringify({
           message: payloadMessage,
+          grillMe: isGrillMe,
           conversationId,
           history: conversationId ? undefined : messages.map(({ role, content, result }) => ({ role, content, result })),
         }),
@@ -352,6 +365,7 @@ export default function PromptStudio() {
       if (data.conversationId) setConversationId(data.conversationId);
       if (typeof data.remaining === 'number') setRemaining(data.remaining);
       const result: Result | null = data.result || null;
+      setClarifying(data.status === 'clarifying' || (!result && isGrillMe));
       trackEvent('prompt_studio.generated', {
         source,
         mode,
@@ -719,6 +733,29 @@ export default function PromptStudio() {
           <div className="shrink-0 border-t border-[#23262B] bg-[#0B0C0E] px-4 pb-3 pt-2.5 md:px-6 md:pb-5">
             {error && !hasMessages && <p role="alert" className="mx-auto mb-2 max-w-[680px] text-xs text-[#E83708]">{error}</p>}
             <div className="mx-auto max-w-[680px]">
+              {clarifying && !busy && (
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-2">
+                  <span className="text-[11px] text-[#9E988E]">
+                    Answer above, or accept Lyra&apos;s recommended answers:
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void submit('Yes, accept all your recommended answers and continue.', 'custom')}
+                      className="rounded-[6px] border border-[#E83708]/60 bg-[#E83708]/15 px-2.5 py-1 text-[11px] font-medium text-[#EAE6DC] transition-colors duration-150 hover:bg-[#E83708]/25"
+                    >
+                      Yes, use recommended
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void submit('Just go ahead and generate the final optimized prompt now using sensible defaults.', 'custom')}
+                      className="rounded-[6px] border border-[#23262B] bg-[#181A1F] px-2.5 py-1 text-[11px] text-[#9E988E] transition-colors duration-150 hover:text-[#EAE6DC]"
+                    >
+                      Generate now
+                    </button>
+                  </div>
+                </div>
+              )}
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2 px-0.5">
                 <div className="flex flex-wrap items-center gap-1">
                   {DETAIL_LEVELS.map((item) => {
@@ -776,7 +813,11 @@ export default function PromptStudio() {
                 isSubmitting={busy}
               />
               <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 text-[11px] leading-4 text-[#6E6B64]">
-                <span>{!isSignedIn && `Saved locally in browser · ${remaining === null ? '5 free turns/day' : `${remaining} left today`}`}</span>
+                <span>
+                  {detailLevel === 'grill'
+                    ? 'Grill me active — Lyra interviews you with recommended defaults before generating'
+                    : !isSignedIn && `Saved locally in browser · ${remaining === null ? '5 free turns/day' : `${remaining} left today`}`}
+                </span>
                 <span>AI can make mistakes. Review before use.</span>
               </div>
             </div>
