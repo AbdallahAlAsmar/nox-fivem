@@ -90,7 +90,7 @@ export default function SettingsPage() {
           </div>
           <div className="space-y-3">
             <div>
-              <label className="block font-mono text-[10px] uppercase tracking-wider text-white/50 mb-2">
+              <label className="block font-mono text-xs uppercase tracking-wider text-white/50 mb-2">
                 Language
               </label>
               <select className="w-full px-3 py-2 bg-transparent border border-white/10 text-white font-mono text-xs uppercase tracking-wider focus:outline-none focus:border-[#E83708] transition-colors duration-100">

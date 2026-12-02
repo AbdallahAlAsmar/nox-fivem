@@ -222,7 +222,7 @@ export default function ResourceHubPage() {
               <Filter className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 pointer-events-none" />
             </div>
             {selectedServerData && (
-              <div className="font-mono text-[10px] text-white/30 uppercase tracking-wider flex items-center gap-2 whitespace-nowrap">
+              <div className="font-mono text-xs text-white/30 uppercase tracking-wider flex items-center gap-2 whitespace-nowrap">
                 <span className={`w-1.5 h-1.5 rounded-full ${selectedServerData.status === 'online' ? 'bg-[#22c55e]' : 'bg-white/20'}`} />
                 {selectedServerData.status}
                 {selectedServerData.hasAgent && <span className="text-[#22c55e]">Agent</span>}
@@ -260,12 +260,12 @@ export default function ResourceHubPage() {
                   <Terminal className="w-4 h-4 text-white/50" />
                   <span className="font-mono text-sm text-white">Install History</span>
                   {installs.length > 0 && (
-                    <span className="font-mono text-[10px] text-white/40 bg-white/5 px-2 py-0.5">
+                    <span className="font-mono text-xs text-white/40 bg-white/5 px-2 py-0.5">
                       {installs.length} record{installs.length !== 1 ? 's' : ''}
                     </span>
                   )}
                   {installs.some((i) => i.status === 'installing' || i.status === 'rollback_requested') && (
-                    <span className="flex items-center gap-1.5 font-mono text-[10px] text-[#E83708]">
+                    <span className="flex items-center gap-1.5 font-mono text-xs text-[#E83708]">
                       <Loader2 className="w-3 h-3 animate-spin" />
                       Active
                     </span>
@@ -318,7 +318,7 @@ export default function ResourceHubPage() {
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2 mb-0.5">
                                   <span className="font-mono text-sm text-white font-medium">{install.name}</span>
-                                  <span className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider border ${installStatusStyles[install.status] || 'text-white/40 bg-white/5 border-white/10'}`}>
+                                  <span className={`px-1.5 py-0.5 font-mono text-xs uppercase tracking-wider border ${installStatusStyles[install.status] || 'text-white/40 bg-white/5 border-white/10'}`}>
                                     {install.status.replace('_', ' ')}
                                   </span>
                                 </div>
@@ -352,7 +352,7 @@ export default function ResourceHubPage() {
                                   <button
                                     onClick={() => handleRollback(install.id, install.name)}
                                     disabled={rollbacking === install.id}
-                                    className="flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[#f59e0b] bg-[#f59e0b]/10 border border-[#f59e0b]/30 hover:bg-[#f59e0b]/20 transition-colors disabled:opacity-50"
+                                    className="flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-[#f59e0b] bg-[#f59e0b]/10 border border-[#f59e0b]/30 hover:bg-[#f59e0b]/20 transition-colors disabled:opacity-50"
                                   >
                                     {rollbacking === install.id ? (
                                       <Loader2 className="w-3 h-3 animate-spin" />
@@ -362,7 +362,7 @@ export default function ResourceHubPage() {
                                     Rollback
                                   </button>
                                 )}
-                                <span className="font-mono text-[10px] text-white/30">
+                                <span className="font-mono text-xs text-white/30">
                                   {new Date(install.createdAt).toLocaleTimeString()}
                                 </span>
                               </div>
@@ -383,7 +383,7 @@ export default function ResourceHubPage() {
               <button
                 key={cat.id}
                 onClick={() => setCategory(cat.id)}
-                className={`px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 font-mono text-xs uppercase tracking-wider transition-colors whitespace-nowrap ${
                   category === cat.id
                     ? 'text-white bg-[rgba(232, 55, 8,0.2)] border border-[rgba(232, 55, 8,0.4)]'
                     : 'text-white/40 hover:text-white hover:bg-white/5 border border-transparent'
@@ -481,17 +481,17 @@ function ResourceCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5">
             <span className="font-mono text-sm text-white font-medium">{resource.name}</span>
-            <span className={`px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider border ${categoryColors[resource.category] || categoryColors.config}`}>
+            <span className={`px-1.5 py-0.5 font-mono text-xs uppercase tracking-wider border ${categoryColors[resource.category] || categoryColors.config}`}>
               {resource.category}
             </span>
           </div>
           <p className="font-sans text-xs text-white/50 mb-2">{resource.description}</p>
           <div className="flex items-center gap-3 flex-wrap">
-            <span className="font-mono text-[10px] text-white/30 flex items-center gap-1">
+            <span className="font-mono text-xs text-white/30 flex items-center gap-1">
               <DownloadIcon className="w-3 h-3" /> {((resource.downloads / 1000).toFixed(0))}k
             </span>
             {resource.tags.slice(0, 3).map((tag) => (
-              <span key={tag} className="font-mono text-[9px] text-white/30 bg-white/5 px-1.5 py-0.5">
+              <span key={tag} className="font-mono text-xs text-white/30 bg-white/5 px-1.5 py-0.5">
                 {tag}
               </span>
             ))}
@@ -501,12 +501,12 @@ function ResourceCard({
       <div className="mt-3 flex items-center justify-end gap-2">
         {serverId ? (
           isInstalled ? (
-            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-[#22c55e]/10 border border-[#22c55e]/30 text-[#22c55e] font-mono text-[10px] uppercase tracking-wider">
+            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-[#22c55e]/10 border border-[#22c55e]/30 text-[#22c55e] font-mono text-xs uppercase tracking-wider">
               <CheckCircle2 className="w-3 h-3" />
               Installed
             </span>
           ) : isInstalling ? (
-            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-[#E83708]/10 border border-[#E83708]/30 text-[#E83708] font-mono text-[10px] uppercase tracking-wider">
+            <span className="flex items-center gap-1.5 px-3 py-1.5 bg-[#E83708]/10 border border-[#E83708]/30 text-[#E83708] font-mono text-xs uppercase tracking-wider">
               <Loader2 className="w-3 h-3 animate-spin" />
               Installing...
             </span>
@@ -514,14 +514,14 @@ function ResourceCard({
             <button
               onClick={() => onInstall(resource.slug)}
               disabled={installing}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#E83708]/15 border border-[#E83708]/30 text-[#E83708] font-mono text-[10px] uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-[#E83708]/15 border border-[#E83708]/30 text-[#E83708] font-mono text-xs uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors disabled:opacity-50"
             >
               <DownloadIcon className={`w-3 h-3 ${installing ? 'animate-spin' : ''}`} />
               {installing ? 'Installing...' : 'Install'}
             </button>
           )
         ) : (
-          <span className="font-mono text-[10px] text-white/30">Select a server</span>
+          <span className="font-mono text-xs text-white/30">Select a server</span>
         )}
       </div>
     </div>

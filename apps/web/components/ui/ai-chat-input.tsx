@@ -178,7 +178,36 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
         >
           <div className="flex items-center justify-between gap-3 px-4 pt-3 sm:px-5">
             <label htmlFor="prompt-input" className="text-sm font-medium text-[#F4F1E9]">Message Lyra</label>
-            {listening && <span className="flex items-center gap-2 text-xs text-[#E2A18D]"><span className="h-2 w-2 animate-pulse rounded-full bg-[#E83708]" />Listening</span>}
+            <div className="flex items-center gap-3">
+              {value.length >= 1500 && (
+                <div className="flex items-center gap-2" aria-label={`${value.length.toLocaleString()} of ${maxLength.toLocaleString()} characters`}>
+                  <div className="h-1 w-14 overflow-hidden rounded-[2px] bg-[#121417]" aria-hidden="true">
+                    <div
+                      className={`h-full transition-[width,background-color] duration-150 ${
+                        value.length >= maxLength
+                          ? 'bg-[#E83708]'
+                          : value.length >= maxLength * 0.8
+                            ? 'bg-[#f59e0b]'
+                            : 'bg-[#9E988E]'
+                      }`}
+                      style={{ width: `${Math.min(100, Math.round((value.length / maxLength) * 100))}%` }}
+                    />
+                  </div>
+                  <span
+                    className={`font-mono text-xs tabular-nums ${
+                      value.length >= maxLength
+                        ? 'text-[#E83708]'
+                        : value.length >= maxLength * 0.8
+                          ? 'text-[#f59e0b]'
+                          : 'text-[#9E988E]'
+                    }`}
+                  >
+                    {value.length.toLocaleString()}/{maxLength.toLocaleString()}
+                  </span>
+                </div>
+              )}
+              {listening && <span className="flex items-center gap-2 text-xs text-[#E2A18D]"><span className="h-2 w-2 rounded-full bg-[#E83708]" />Listening</span>}
+            </div>
           </div>
           <textarea
             id="prompt-input"
@@ -213,7 +242,7 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
             placeholder={placeholder}
             aria-describedby={voiceError ? 'prompt-input-error' : 'prompt-input-hint'}
             style={{ height: `${textareaHeight}px` }}
-            className="prompt-studio-textarea block w-full resize-none overflow-y-auto bg-transparent px-4 pb-2 pt-2 text-[16px] leading-7 text-[#F4F1E9] outline-none transition-[height] duration-200 ease-out placeholder:text-[#68665F] disabled:cursor-not-allowed motion-reduce:transition-none sm:px-5"
+            className="prompt-studio-textarea block w-full resize-none overflow-y-auto bg-transparent px-4 pb-2 pt-2 text-base leading-7 text-[#F4F1E9] outline-none transition-[height] duration-200 ease-out placeholder:text-[#9E988E] disabled:cursor-not-allowed motion-reduce:transition-none sm:px-5"
           />
 
           <div className="flex min-h-14 items-center justify-between gap-3 px-3 pb-3 sm:px-4">
@@ -226,7 +255,7 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
               disabled={disabled}
               aria-label={isSubmitting ? 'Sending message' : listening ? 'Stop voice input' : hasValue ? 'Send message' : 'Start voice input'}
               aria-pressed={listening || undefined}
-              className="brand-button-primary flex h-11 min-h-11 min-w-11 cursor-pointer rounded-lg px-3 shadow-none transition-transform active:scale-95 disabled:cursor-not-allowed disabled:border-[#414548] disabled:bg-[#414548] disabled:text-[#B6B0A4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6B0A4]"
+              className="brand-button-primary flex h-11 min-h-11 min-w-11 cursor-pointer rounded-lg px-3 shadow-none transition-colors disabled:cursor-not-allowed disabled:border-[#414548] disabled:bg-[#414548] disabled:text-[#B6B0A4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6B0A4]"
             >
               {isSubmitting ? <LoaderCircle size={17} className="animate-spin" /> : listening ? <Square size={14} /> : hasValue ? <ArrowUp size={18} /> : <Mic size={17} />}
               <span className="hidden text-sm sm:inline">{isSubmitting ? 'Working' : listening ? 'Stop' : hasValue ? 'Send' : 'Voice'}</span>

@@ -23,7 +23,7 @@ const AgentStatusContext = createContext<AgentStatusContextType>({
 });
 
 export function AgentStatusProvider({ children }: { children: ReactNode }) {
-  const { getToken } = useAuth();
+  const { isLoaded, isSignedIn, getToken } = useAuth();
   const [status, setStatus] = useState<AgentStatus>({
     connected: false,
     connectedServers: [],
@@ -34,8 +34,14 @@ export function AgentStatusProvider({ children }: { children: ReactNode }) {
   const orchestratorUrl = process.env.NEXT_PUBLIC_ORCHESTRATOR_URL || 'http://89.168.96.147:3001';
   const wsUrl = orchestratorUrl.replace('http://', 'ws://').replace('https://', 'wss://');
 
-  // Initialize WebSocket connection
+  // Initialize WebSocket connection only when authenticated
   useEffect(() => {
+    if (!isLoaded) return;
+    if (!isSignedIn) {
+      setIsChecking(false);
+      return;
+    }
+
     let wsInstance: WebSocket | null = null;
     let reconnectTimeout: NodeJS.Timeout | null = null;
     let cancelled = false;
@@ -135,7 +141,7 @@ export function AgentStatusProvider({ children }: { children: ReactNode }) {
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       clearInterval(pollInterval);
     };
-  }, [orchestratorUrl, wsUrl]);
+  }, [isLoaded, isSignedIn, getToken, orchestratorUrl, wsUrl]);
 
   const isConnected = status.connected;
 

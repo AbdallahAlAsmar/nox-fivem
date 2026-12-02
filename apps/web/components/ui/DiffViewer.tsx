@@ -85,7 +85,7 @@ export function DiffViewer({ diff, maxLines = 200, compact = false }: DiffViewer
 
   if (!diff || diff.trim() === '') {
     return (
-      <div className="flex items-center gap-2 px-3 py-2 text-white/30 font-mono text-xs">
+      <div className="flex items-center gap-2 px-3 py-2 text-[#9E988E] font-mono text-xs">
         <FileCode className="w-3.5 h-3.5" />
         <span>No diff available</span>
       </div>
@@ -100,7 +100,7 @@ export function DiffViewer({ diff, maxLines = 200, compact = false }: DiffViewer
           {files.map((file, i) => (
             <span
               key={i}
-              className="inline-flex items-center gap-1 px-2 py-0.5 bg-[rgba(232, 55, 8,0.1)] border border-[rgba(232, 55, 8,0.2)] rounded font-mono text-[10px] text-[#E83708]"
+              className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#E83708]/12 border border-[#E83708]/25 rounded-[4px] font-mono text-xs text-[#E83708]"
             >
               {file}
             </span>
@@ -109,26 +109,26 @@ export function DiffViewer({ diff, maxLines = 200, compact = false }: DiffViewer
       )}
 
       {/* Stats */}
-      <div className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-wider">
+      <div className="flex items-center gap-3 text-xs font-mono uppercase tracking-wider tabular-nums">
         <span className="text-[#22c55e]">+{additions}</span>
         <span className="text-[#ef4444]">-{deletions}</span>
-        <span className="text-white/20">{parsedLines.length} lines</span>
+        <span className="text-[#9E988E]">{parsedLines.length} lines</span>
       </div>
 
       {/* Diff content */}
-      <div className="font-mono text-xs leading-[1.7]">
+      <div className="font-mono text-xs leading-[1.7] rounded-[6px] border border-[#23262B] bg-[#0B0C0E] overflow-x-auto">
         {displayLines.map((line, i) => (
           <div
             key={i}
             className={`flex px-3 py-0.5 ${
               line.type === 'addition'
-                ? 'bg-[rgba(34,197,94,0.08)] text-[#22c55e]'
+                ? 'bg-[#22c55e]/10 text-[#22c55e]'
                 : line.type === 'deletion'
-                ? 'bg-[rgba(239,68,68,0.08)] text-[#ef4444]'
-                : 'text-white/40'
+                ? 'bg-[#ef4444]/10 text-[#ef4444]'
+                : 'text-[#B6B0A4]'
             }`}
           >
-            <span className="w-5 text-right mr-2 text-white/15 select-none flex-shrink-0">
+            <span className="w-5 text-right mr-2 text-[#9E988E] select-none flex-shrink-0">
               {line.type === 'addition' ? '+' : line.type === 'deletion' ? '-' : ' '}
             </span>
             <span className="flex-1 whitespace-pre">{line.content || ' '}</span>
@@ -139,8 +139,9 @@ export function DiffViewer({ diff, maxLines = 200, compact = false }: DiffViewer
       {/* Expand/Collapse */}
       {truncated && (
         <button
+          type="button"
           onClick={() => setExpanded(!expanded)}
-          className="flex items-center gap-1.5 mx-auto px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white/40 hover:text-white/60 hover:bg-white/5 rounded-lg transition-colors duration-100"
+          className="flex items-center gap-1.5 mx-auto px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-[#9E988E] hover:text-[#F4F1E9] hover:bg-[#181A1D] rounded-[6px] transition-colors duration-100"
         >
           {expanded ? (
             <>

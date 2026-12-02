@@ -64,7 +64,7 @@ export default function BrandTicker() {
       aria-hidden="true"
       onMouseEnter={() => { pausedRef.current = true; }}
       onMouseLeave={() => { pausedRef.current = false; }}
-      className="relative z-10 w-full overflow-hidden border-y border-[#23262B] bg-[#0E1013] py-3.5 font-mono text-[11px] font-medium tracking-[0.16em] text-[#9E988E]"
+      className="relative z-10 w-full overflow-hidden border-y border-[#23262B] bg-[#0E1013] py-3.5 font-mono text-xs font-medium tracking-[0.16em] text-[#9E988E]"
     >
       <div ref={trackRef} className="flex w-max flex-nowrap whitespace-nowrap will-change-transform">
         {renderGroup(groupRef)}

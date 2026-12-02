@@ -122,13 +122,13 @@ export function InteractiveDemo() {
               <div className="w-2.5 h-2.5 bg-[rgba(255,255,255,0.15)] rounded-full" />
               <div className="w-2.5 h-2.5 bg-[rgba(255,255,255,0.15)] rounded-full" />
             </div>
-            <span className="font-mono text-[11px] text-[rgba(255,255,255,0.4)] ml-2 uppercase tracking-wider">
+            <span className="font-mono text-xs text-[rgba(255,255,255,0.4)] ml-2 uppercase tracking-wider">
               NOXES — Interactive Demo
             </span>
           </div>
           <button
             onClick={isPlaying ? resetDemo : startDemo}
-            className="font-mono text-[10px] uppercase tracking-wider px-3 py-1.5 bg-[rgba(232, 55, 8,0.15)] border border-[rgba(232, 55, 8,0.3)] text-[#E83708] hover:bg-[rgba(232, 55, 8,0.25)] transition-colors rounded"
+            className="font-mono text-xs uppercase tracking-wider px-3 py-1.5 bg-[rgba(232, 55, 8,0.15)] border border-[rgba(232, 55, 8,0.3)] text-[#E83708] hover:bg-[rgba(232, 55, 8,0.25)] transition-colors rounded"
           >
             {isPlaying ? 'Reset' : 'Play Demo'}
           </button>
@@ -206,13 +206,13 @@ export function InteractiveDemo() {
                           <div className="flex items-center justify-between px-3 py-2 bg-[#202326] border-b border-[rgba(255,255,255,0.08)]">
                             <div className="flex items-center gap-2">
                               <FileCode className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                              <span className="font-mono text-[11px] text-[rgba(255,255,255,0.5)]">spawns.lua</span>
+                              <span className="font-mono text-xs text-[rgba(255,255,255,0.5)]">spawns.lua</span>
                             </div>
-                            <span className="font-mono text-[10px] text-[rgba(255,255,255,0.3)]">
+                            <span className="font-mono text-xs text-[rgba(255,255,255,0.3)]">
                               {currentStep.diff.filter((d) => d.type === 'add').length} additions
                             </span>
                           </div>
-                          <div className="p-3 font-mono text-[11px] space-y-0.5">
+                          <div className="p-3 font-mono text-xs space-y-0.5">
                             {currentStep.diff.map((line, i) => (
                               <div
                                 key={i}

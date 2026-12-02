@@ -257,7 +257,7 @@ export default function AdminProjects() {
                     <h3 className="text-xl font-bold text-[#F4F1E9]">{project.name}</h3>
                     <p className="text-sm text-[#B6B0A4]">{project.audience}</p>
                   </div>
-                  <span className="rounded-sm border border-[#E83708]/30 bg-[#E83708]/10 px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-[#E83708]">
+                  <span className="rounded-sm border border-[#E83708]/30 bg-[#E83708]/10 px-2 py-1 font-mono text-xs uppercase tracking-wider text-[#E83708]">
                     {project.stage}
                   </span>
                 </div>

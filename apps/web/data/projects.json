@@ -2,24 +2,24 @@
   {
     "id": "fivem",
     "name": "NOXES for FiveM",
-    "audience": "For FiveM server owners",
-    "description": "An AI-assisted workspace for understanding server resources and proposing changes you can review before they are applied.",
-    "longDescription": "NOXES for FiveM connects directly to your server runtime, parsing fxmanifest.lua resources and applying surgical Lua patches with automated git checkpoints and safety validation.",
+    "audience": "For FiveM server owners and developers",
+    "description": "An AI-assisted workspace for inspecting server resources and proposing Lua/config diffs you review and checkpoint before disk write.",
+    "longDescription": "NOXES for FiveM connects to your server runtime via the desktop companion agent and orchestrator, mapping fxmanifest.lua dependencies and staging scoped patches behind Git checkpoints.",
     "href": "/dashboard",
-    "stage": "Flagship project",
+    "stage": "Live",
     "highlights": [
-      "Resource-aware assistance",
-      "Review before apply",
+      "Resource-aware context",
+      "Review diffs before apply",
       "Git checkpoints"
     ],
     "metrics": [
       {
-        "label": "Latency",
-        "value": "< 40ms"
+        "label": "Safety",
+        "value": "Git checkpointed"
       },
       {
-        "label": "Safety",
-        "value": "100% Verified"
+        "label": "Workflow",
+        "value": "Human approval"
       },
       {
         "label": "Runtime",
@@ -28,41 +28,41 @@
     ],
     "architecture": [
       "Fastify Orchestrator",
-      "WebSocket Daemon",
+      "WebSocket Agent",
       "PostgreSQL Audit Log"
     ]
   },
   {
-    "id": "nexus",
-    "name": "NOXES Nexus",
-    "audience": "For Studio Architects",
-    "description": "Multi-server orchestrator dashboard unifying distributed game nodes and automated pipeline deployments.",
-    "longDescription": "Unified cluster management for high-availability game infrastructure. Monitor FPS, resource count, player capacity, and agent heartbeat in real-time.",
-    "href": "/projects/nexus",
-    "stage": "Beta preview",
+    "id": "prompt-studio",
+    "name": "Prompt Studio · Lyra",
+    "audience": "For AI builders and creators",
+    "description": "An AI prompt workbench that structures role, context, constraints, and output format for ChatGPT, Claude, Antigravity, Lovable, and Cursor.",
+    "longDescription": "Prompt Studio turns rough thoughts into clear, target-model prompts with Basic, Detailed, and Grill me interview rounds, plus downloadable Markdown documentation packages for signed-in users.",
+    "href": "/prompt",
+    "stage": "Live · Free to try",
     "highlights": [
-      "Multi-node cluster view",
-      "Instant failover",
-      "Automated rollbacks"
+      "Basic, Detailed & Grill me",
+      "Model-aware formatting",
+      "Markdown ZIP export"
     ],
     "metrics": [
       {
-        "label": "Nodes",
-        "value": "Unlimited"
+        "label": "Guest Access",
+        "value": "5 turns / day"
       },
       {
-        "label": "Uptime",
-        "value": "99.99%"
+        "label": "History",
+        "value": "Saved when signed in"
       },
       {
-        "label": "Sync",
-        "value": "Real-time"
+        "label": "Output",
+        "value": "Prompt + .md specs"
       }
     ],
     "architecture": [
-      "Distributed Mesh",
-      "Zero-trust Auth",
-      "Encrypted State"
+      "Next.js App Router",
+      "Lyra Prompt Agent",
+      "Clerk + PostgreSQL"
     ]
   }
 ]

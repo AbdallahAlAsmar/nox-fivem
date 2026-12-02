@@ -250,14 +250,14 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
                 <span className="font-mono text-xs uppercase tracking-widest text-white/40">Chats</span>
                 <button
                   onClick={handleNewChat}
-                  className="flex items-center gap-1 px-2 py-1 bg-[#E83708]/15 text-[#E83708] font-mono text-[10px] uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors"
+                  className="flex items-center gap-1 px-2 py-1 bg-[#E83708]/15 text-[#E83708] font-mono text-xs uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors"
                 >
                   <Plus className="w-3 h-3" /> New Chat
                 </button>
               </div>
               <div className="flex-1 overflow-y-auto p-2 space-y-1">
                 {threads.length === 0 ? (
-                  <p className="text-[10px] text-white/20 font-mono px-3 py-6 text-center">No chats yet</p>
+                  <p className="text-xs text-white/20 font-mono px-3 py-6 text-center">No chats yet</p>
                 ) : (
                   threads.map((thread) => (
                     <button
@@ -275,12 +275,12 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
                           <p className={`font-mono text-xs truncate ${activeThreadId === thread.id ? 'text-white' : 'text-white/50'}`}>
                             {thread.title || 'Untitled'}
                           </p>
-                          <p className="font-mono text-[9px] text-white/20 flex items-center gap-1 mt-0.5">
+                          <p className="font-mono text-xs text-white/20 flex items-center gap-1 mt-0.5">
                             <Clock className="w-2.5 h-2.5" />
                             {new Date(thread.updatedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                           </p>
                         </div>
-                        <span className="font-mono text-[9px] text-white/15 flex-shrink-0">{thread.messageCount ?? 0}</span>
+                        <span className="font-mono text-xs text-white/15 flex-shrink-0">{thread.messageCount ?? 0}</span>
                       </div>
                       {/* Delete button — only show on hover */}
                       <button
@@ -315,24 +315,24 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
           </button>
           <div className="flex-1 flex items-center gap-2 min-w-0">
             <div className={`w-1.5 h-1.5 rounded-full ${agentStatus === 'connected' ? 'bg-[#22c55e] animate-pulse' : agentStatus === 'disconnected' ? 'bg-[#ef4444]' : 'bg-[#f59e0b] animate-pulse'}`} />
-            <span className={`font-mono text-[10px] uppercase tracking-wider ${agentStatus === 'connected' ? 'text-[#22c55e]' : agentStatus === 'disconnected' ? 'text-[#ef4444]' : 'text-[#f59e0b]'}`}>
+            <span className={`font-mono text-xs uppercase tracking-wider ${agentStatus === 'connected' ? 'text-[#22c55e]' : agentStatus === 'disconnected' ? 'text-[#ef4444]' : 'text-[#f59e0b]'}`}>
               {agentStatus === 'connected' ? 'Agent Live' : agentStatus === 'disconnected' ? 'Agent Offline' : 'Checking...'}
             </span>
             <span className="font-mono text-xs text-white/50 truncate">
               {activeThread?.title || 'AI Assistant'}
             </span>
-            <span className="font-mono text-[10px] text-white/20 uppercase">• {framework.toUpperCase()}</span>
+            <span className="font-mono text-xs text-white/20 uppercase">• {framework.toUpperCase()}</span>
           </div>
           <button
             onClick={() => { if (!confirm('Clear messages for this conversation?')) return; setMessages([]); }}
-            className="flex items-center gap-1 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors"
+            className="flex items-center gap-1 px-2.5 py-1 font-mono text-xs uppercase tracking-wider text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors"
           >
             <RefreshCw className="w-3 h-3" />
             <span className="hidden sm:inline">Clear</span>
           </button>
           <button
             onClick={handleNewChat}
-            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-[#E83708]/15 text-[#E83708] font-mono text-[10px] uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors"
+            className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 bg-[#E83708]/15 text-[#E83708] font-mono text-xs uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors"
           >
             <Plus className="w-3 h-3" /> New Chat
           </button>
@@ -342,7 +342,7 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {loadError && (
             <div className="px-3 py-2 bg-[rgba(239,68,68,0.08)] border border-[rgba(239,68,68,0.2)] rounded-lg flex items-center justify-between gap-2">
-              <p className="font-mono text-[10px] text-[#ef4444]/80 uppercase tracking-wider">
+              <p className="font-mono text-xs text-[#ef4444]/80 uppercase tracking-wider">
                 {loadError}
               </p>
             </div>
@@ -377,7 +377,7 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
                   <button
                     key={s}
                     onClick={() => setInput(s)}
-                    className="px-3 py-1.5 bg-white/3 text-white/30 font-mono text-[10px] uppercase tracking-wider rounded hover:bg-white/5 hover:text-white/50 transition-colors"
+                    className="px-3 py-1.5 bg-white/3 text-white/30 font-mono text-xs uppercase tracking-wider rounded hover:bg-white/5 hover:text-white/50 transition-colors"
                   >
                     {s}
                   </button>
@@ -407,18 +407,18 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
                   }`}
                 >
                   {msg.skillUsed && msg.role === 'assistant' && (
-                    <div className="flex items-center gap-1 text-[9px] text-[#E83708]/60 mb-1 font-mono uppercase tracking-wider">
+                    <div className="flex items-center gap-1 text-xs text-[#E83708]/60 mb-1 font-mono uppercase tracking-wider">
                       <Sparkles className="w-3 h-3" /> {msg.skillUsed}
                     </div>
                   )}
                   <p className="text-sm whitespace-pre-wrap leading-relaxed">{msg.content}</p>
-                  <p className="text-[9px] text-white/15 mt-1.5 font-mono">
+                  <p className="text-xs text-white/15 mt-1.5 font-mono">
                     {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </p>
                 </div>
                 {msg.role === 'user' && (
                   <div className="w-6 h-6 rounded-full bg-white/10 flex items-center justify-center flex-shrink-0 mt-1">
-                    <span className="text-[10px] text-white/40 font-mono">U</span>
+                    <span className="text-xs text-white/40 font-mono">U</span>
                   </div>
                 )}
               </motion.div>
@@ -440,11 +440,11 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
 
         {/* Skills bar */}
         <div className="px-4 py-2 flex items-center gap-2 flex-wrap flex-shrink-0 bg-[#111315]/30">
-          <span className="font-mono text-[9px] uppercase tracking-wider text-white/15 flex-shrink-0">Skills:</span>
+          <span className="font-mono text-xs uppercase tracking-wider text-white/15 flex-shrink-0">Skills:</span>
           <div className="relative">
             <button
               onClick={() => setShowSkillPicker(!showSkillPicker)}
-              className="flex items-center gap-1 px-2 py-1 text-[10px] bg-white/5 text-white/40 font-mono rounded hover:bg-white/10 hover:text-white/60 transition-colors"
+              className="flex items-center gap-1 px-2 py-1 text-xs bg-white/5 text-white/40 font-mono rounded hover:bg-white/10 hover:text-white/60 transition-colors"
             >
               <Sparkles className="w-3 h-3" />
               {selectedSkills.length > 0 ? `${selectedSkills.length} selected` : 'Select'}
@@ -468,8 +468,8 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
                       >
                         <Sparkles className={`w-3 h-3 flex-shrink-0 ${selectedSkills.includes(skill.id) ? 'text-[#E83708]' : 'text-white/20'}`} />
                         <div>
-                          <p className={`font-mono text-[10px] ${selectedSkills.includes(skill.id) ? 'text-white' : 'text-white/50'}`}>{skill.name}</p>
-                          <p className="font-sans text-[9px] text-white/20">{skill.desc}</p>
+                          <p className={`font-mono text-xs ${selectedSkills.includes(skill.id) ? 'text-white' : 'text-white/50'}`}>{skill.name}</p>
+                          <p className="font-sans text-xs text-white/20">{skill.desc}</p>
                         </div>
                       </button>
                     ))}
@@ -484,7 +484,7 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
               <button
                 key={id}
                 onClick={() => toggleSkill(id)}
-                className="flex items-center gap-1 px-2 py-1 text-[10px] bg-[rgba(232, 55, 8,0.12)] text-[#E83708] font-mono rounded hover:bg-[rgba(232, 55, 8,0.2)] transition-colors"
+                className="flex items-center gap-1 px-2 py-1 text-xs bg-[rgba(232, 55, 8,0.12)] text-[#E83708] font-mono rounded hover:bg-[rgba(232, 55, 8,0.2)] transition-colors"
               >
                 {skill.name} <span className="ml-0.5">×</span>
               </button>
@@ -496,7 +496,7 @@ export default function ChatPanel({ serverId, framework, onThreadIdChange }: Cha
         <div className="p-3 flex-shrink-0 bg-[#111315]/30">
           {agentStatus === 'disconnected' && (
             <div className="mb-2 px-3 py-2 bg-[rgba(239,68,68,0.08)] border border-[rgba(239,68,68,0.2)] rounded-lg">
-              <p className="font-mono text-[10px] text-[#ef4444]/80 uppercase tracking-wider">
+              <p className="font-mono text-xs text-[#ef4444]/80 uppercase tracking-wider">
                 ⚠ Agent not connected — open NOXES Agent app to enable AI assistance
               </p>
             </div>

@@ -131,7 +131,7 @@ export default function PlayersPage() {
               <Users className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-white/30 pointer-events-none" />
             </div>
             {selectedServer && (
-              <div className="flex gap-2 font-mono text-[10px] uppercase tracking-wider">
+              <div className="flex gap-2 font-mono text-xs uppercase tracking-wider">
                 <span className="px-2.5 py-1.5 bg-[rgba(34,197,94,0.1)] text-[#22c55e]">
                   {onlineCount} online
                 </span>
@@ -163,7 +163,7 @@ export default function PlayersPage() {
                     <button
                       key={f}
                       onClick={() => setFilterBanned(f)}
-                      className={`font-mono text-[10px] uppercase tracking-wider px-3 py-2 transition-colors ${
+                      className={`font-mono text-xs uppercase tracking-wider px-3 py-2 transition-colors ${
                         filterBanned === f
                           ? 'bg-[rgba(232, 55, 8,0.15)] text-[#E83708]'
                           : 'text-white/40 hover:text-white hover:bg-white/5'
@@ -324,12 +324,12 @@ function PlayerRow({
               {player.name}
             </span>
             {player.isBanned && (
-              <span className="px-1.5 py-0.5 bg-[rgba(239,68,68,0.1)] text-[#ef4444] font-mono text-[9px] uppercase">
+              <span className="px-1.5 py-0.5 bg-[rgba(239,68,68,0.1)] text-[#ef4444] font-mono text-xs uppercase">
                 Banned
               </span>
             )}
           </div>
-          <p className="font-mono text-[10px] text-white/30 truncate mt-0.5">
+          <p className="font-mono text-xs text-white/30 truncate mt-0.5">
             {player.playerId || player.identifier}
           </p>
         </div>
@@ -340,7 +340,7 @@ function PlayerRow({
             <button
               onClick={onUnban}
               disabled={banning}
-              className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white/50 hover:text-white hover:bg-white/5 transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-white/50 hover:text-white hover:bg-white/5 transition-colors disabled:opacity-50"
             >
               <ShieldOff className="w-3 h-3" />
               <span>Unban</span>
@@ -349,7 +349,7 @@ function PlayerRow({
             <button
               onClick={() => setShowReason(!showReason)}
               disabled={banning}
-              className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white/50 hover:text-[#ef4444] hover:bg-[rgba(239,68,68,0.1)] transition-colors disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-white/50 hover:text-[#ef4444] hover:bg-[rgba(239,68,68,0.1)] transition-colors disabled:opacity-50"
             >
               <Ban className="w-3 h-3" />
               <span>Ban</span>
@@ -372,13 +372,13 @@ function PlayerRow({
             <button
               onClick={() => { onBan(); setShowReason(false); }}
               disabled={banning}
-              className="px-3 py-1.5 bg-[#ef4444] text-white font-mono text-[10px] uppercase tracking-wider hover:bg-[#dc2626] transition-colors disabled:opacity-50"
+              className="px-3 py-1.5 bg-[#ef4444] text-white font-mono text-xs uppercase tracking-wider hover:bg-[#dc2626] transition-colors disabled:opacity-50"
             >
               {banning ? 'Banning...' : 'Confirm Ban'}
             </button>
             <button
               onClick={() => setShowReason(false)}
-              className="px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white/50 hover:text-white transition-colors"
+              className="px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-white/50 hover:text-white transition-colors"
             >
               Cancel
             </button>

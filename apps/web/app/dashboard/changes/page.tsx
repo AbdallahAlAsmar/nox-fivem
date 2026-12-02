@@ -163,7 +163,7 @@ export default function ChangesPage() {
               <button
                 key={s}
                 onClick={() => setStatusFilter(s)}
-                className={`font-mono text-[10px] uppercase tracking-wider px-3 py-1.5 border transition-colors duration-100 ${
+                className={`font-mono text-xs uppercase tracking-wider px-3 py-1.5 border transition-colors duration-100 ${
                   statusFilter === s
                     ? 'bg-[rgba(232, 55, 8,0.15)] border-[rgba(232, 55, 8,0.4)] text-[#E83708]'
                     : 'border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white hover:border-[rgba(255,255,255,0.2)]'
@@ -203,7 +203,7 @@ export default function ChangesPage() {
             </>
           )}
 
-          <div className="flex gap-3 font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.3)]">
+          <div className="flex gap-3 font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.3)]">
             <span className="text-[#22c55e]">{appliedCount} applied</span>
             <span className="text-[#f59e0b]">{pendingCount} pending</span>
           </div>
@@ -349,17 +349,17 @@ function ChangeRow({
               <code className="font-mono text-xs uppercase tracking-wider text-white truncate">
                 {change.file || change.filesTouched?.[0] || 'unknown file'}
               </code>
-              <span className={`font-mono text-[10px] uppercase tracking-wider ${statusColor(change.status)}`}>
+              <span className={`font-mono text-xs uppercase tracking-wider ${statusColor(change.status)}`}>
                 {change.status}
               </span>
             </div>
             <div className="flex items-center gap-3 mt-0.5">
               {change.serverName && (
-                <span className="font-mono text-[10px] text-[rgba(255,255,255,0.3)] uppercase tracking-wider">
+                <span className="font-mono text-xs text-[rgba(255,255,255,0.3)] uppercase tracking-wider">
                   {change.serverName}
                 </span>
               )}
-              <span className="font-mono text-[10px] text-[rgba(255,255,255,0.2)]">
+              <span className="font-mono text-xs text-[rgba(255,255,255,0.2)]">
                 {new Date(change.createdAt).toLocaleString()}
               </span>
             </div>
@@ -369,14 +369,14 @@ function ChangeRow({
             <>
               <button
                 onClick={(e) => { e.stopPropagation(); onCancel(); }}
-                className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider border border-[rgba(239,68,68,0.3)] text-[#ef4444] hover:bg-[rgba(239,68,68,0.1)] transition-colors duration-100 flex-shrink-0"
+                className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-xs uppercase tracking-wider border border-[rgba(239,68,68,0.3)] text-[#ef4444] hover:bg-[rgba(239,68,68,0.1)] transition-colors duration-100 flex-shrink-0"
               >
                 <XCircle className="w-3 h-3" />
                 Cancel
               </button>
               <button
                 onClick={(e) => { e.stopPropagation(); onApply(); }}
-                className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider bg-[#E83708] text-[#111315] hover:bg-[#d43106] font-semibold transition-opacity duration-100 flex-shrink-0"
+                className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-xs uppercase tracking-wider bg-[#E83708] text-[#111315] hover:bg-[#d43106] font-semibold transition-opacity duration-100 flex-shrink-0"
               >
                 <CheckCircle2 className="w-3 h-3" />
                 Apply

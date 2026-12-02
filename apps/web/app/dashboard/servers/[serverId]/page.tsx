@@ -261,11 +261,11 @@ export default function ServerDetailPage() {
                   <span className="font-mono text-xs uppercase tracking-wider text-white truncate">
                     {server?.name || 'Loading...'}
                   </span>
-                  <span className="nox-badge font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.5)] bg-[rgba(255,255,255,0.04)] px-2 py-0.5 flex-shrink-0">
+                  <span className="nox-badge font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.5)] bg-[rgba(255,255,255,0.04)] px-2 py-0.5 flex-shrink-0">
                     {server?.framework?.toUpperCase() || 'UNKNOWN'}
                   </span>
                 </div>
-                <div className="flex items-center gap-3 font-mono text-[10px] text-[rgba(255,255,255,0.3)] mt-0.5">
+                <div className="flex items-center gap-3 font-mono text-xs text-[rgba(255,255,255,0.3)] mt-0.5">
                   <span className="flex items-center gap-1.5">
                     <Users className="w-3 h-3" />
                     <span className="relative flex h-1.5 w-1.5">
@@ -375,11 +375,11 @@ export default function ServerDetailPage() {
               {wasConnected ? (
                 <div className="space-y-2.5 font-sans text-xs text-white/60 leading-[1.6]">
                   <p className="flex gap-2.5">
-                    <span className="font-mono text-[10px] text-[#E83708] mt-0.5 flex-shrink-0">1.</span>
+                    <span className="font-mono text-xs text-[#E83708] mt-0.5 flex-shrink-0">1.</span>
                     <span>Open the NOXES desktop app and sign in with the same account.</span>
                   </p>
                   <p className="flex gap-2.5">
-                    <span className="font-mono text-[10px] text-[#E83708] mt-0.5 flex-shrink-0">2.</span>
+                    <span className="font-mono text-xs text-[#E83708] mt-0.5 flex-shrink-0">2.</span>
                     <span>Select this server — it reconnects automatically if the folder is already set.</span>
                   </p>
                 </div>
@@ -619,7 +619,7 @@ function ServerPlayersView({ serverId, orchUrl, hasAgent }: { serverId: string; 
                   <button
                     onClick={() => handleUnban(player)}
                     disabled={unbanning[playerId]}
-                    className="flex items-center gap-1 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[#22c55e] border border-[rgba(34,197,94,0.3)] hover:bg-[rgba(34,197,94,0.1)] transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1 px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-[#22c55e] border border-[rgba(34,197,94,0.3)] hover:bg-[rgba(34,197,94,0.1)] transition-colors disabled:opacity-50"
                   >
                     {unbanning[playerId] ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
                     {unbanning[playerId] ? 'Unbanning...' : 'Unban'}
@@ -629,7 +629,7 @@ function ServerPlayersView({ serverId, orchUrl, hasAgent }: { serverId: string; 
                   <button
                     onClick={() => handleBan(player)}
                     disabled={banning[playerId]}
-                    className="flex items-center gap-1 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-[#ef4444] border border-[rgba(239,68,68,0.3)] hover:bg-[rgba(239,68,68,0.1)] transition-colors disabled:opacity-50"
+                    className="flex items-center gap-1 px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-[#ef4444] border border-[rgba(239,68,68,0.3)] hover:bg-[rgba(239,68,68,0.1)] transition-colors disabled:opacity-50"
                   >
                     {banning[playerId] ? <Loader2 className="w-3 h-3 animate-spin" /> : <Ban className="w-3 h-3" />}
                     {banning[playerId] ? 'Banning...' : 'Ban'}
@@ -656,15 +656,15 @@ function ServerPlayersView({ serverId, orchUrl, hasAgent }: { serverId: string; 
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-mono text-sm text-white truncate">{player.name}</p>
-                  <p className="font-mono text-[10px] text-[rgba(255,255,255,0.4)]">{player.identifier}</p>
+                  <p className="font-mono text-xs text-[rgba(255,255,255,0.4)]">{player.identifier}</p>
                   {isBanned && player.banReason && (
-                    <p className="font-mono text-[10px] text-[#ef4444] mt-0.5 truncate">{player.banReason}</p>
+                    <p className="font-mono text-xs text-[#ef4444] mt-0.5 truncate">{player.banReason}</p>
                   )}
                 </div>
                 <div className="text-right flex-shrink-0">
                   <p className="font-mono text-xs text-[rgba(255,255,255,0.5)]">{player.ping}ms</p>
                   {isBanned && (
-                    <p className="font-mono text-[10px] text-[#ef4444] mt-0.5">
+                    <p className="font-mono text-xs text-[#ef4444] mt-0.5">
                       {player.bannedAt ? new Date(player.bannedAt).toLocaleDateString() : 'Banned'}
                     </p>
                   )}
@@ -692,7 +692,7 @@ function ServerPlayersView({ serverId, orchUrl, hasAgent }: { serverId: string; 
               </div>
               <div>
                 <h3 className="font-mono text-sm text-white">Ban Player</h3>
-                <p className="font-mono text-[10px] text-[rgba(255,255,255,0.4)]">{banModal.player.name}</p>
+                <p className="font-mono text-xs text-[rgba(255,255,255,0.4)]">{banModal.player.name}</p>
               </div>
               <button
                 onClick={() => setBanModal(null)}
@@ -702,7 +702,7 @@ function ServerPlayersView({ serverId, orchUrl, hasAgent }: { serverId: string; 
               </button>
             </div>
             <div className="mb-4">
-              <label className="font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1.5 block">
+              <label className="font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1.5 block">
                 Ban Reason (optional)
               </label>
               <input
@@ -844,7 +844,7 @@ function ServerResourcesView({
                     <span className="font-mono text-sm text-white font-medium truncate">{res.name}</span>
                   </div>
                   {res.path && (
-                    <p className="font-mono text-[10px] text-[rgba(255,255,255,0.35)] truncate mt-0.5">
+                    <p className="font-mono text-xs text-[rgba(255,255,255,0.35)] truncate mt-0.5">
                       {res.path}
                     </p>
                   )}
@@ -853,7 +853,7 @@ function ServerResourcesView({
                       {res.dependencies.slice(0, 4).map((dep, idx) => (
                         <span
                           key={idx}
-                          className="font-mono text-[9px] px-1.5 py-0.5 bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.06)]"
+                          className="font-mono text-xs px-1.5 py-0.5 bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.06)]"
                         >
                           {dep}
                         </span>
@@ -913,7 +913,7 @@ function ServerConsoleView({ serverId, orchUrl, hasAgent }: { serverId: string; 
       {/* Static viewer — the platform has no console exec action, so command
           input would be dishonest. This is a read-only tail of the log. */}
       <div className="flex items-center justify-between mb-2 px-2">
-        <span className="text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.35)]">
+        <span className="text-xs uppercase tracking-wider text-[rgba(255,255,255,0.35)]">
           Server Console (last 200 lines)
         </span>
         <button
@@ -922,7 +922,7 @@ function ServerConsoleView({ serverId, orchUrl, hasAgent }: { serverId: string; 
             await load();
           }}
           disabled={loading}
-          className="flex items-center gap-1.5 px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors border border-[rgba(255,255,255,0.08)] disabled:opacity-40"
+          className="flex items-center gap-1.5 px-2 py-1 font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors border border-[rgba(255,255,255,0.08)] disabled:opacity-40"
         >
           <RefreshCw className={`w-3 h-3 ${loading ? 'animate-spin' : ''}`} />
           Refresh
@@ -1067,7 +1067,7 @@ function ServerSettingsView({
       {/* Server Info Card */}
       <div className="bg-[#202326] border border-[rgba(255,255,255,0.08)] p-5 space-y-4">
         <div>
-          <label className="block font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1">
+          <label className="block font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1">
             Server Name
           </label>
           <div className="flex gap-2">
@@ -1089,7 +1089,7 @@ function ServerSettingsView({
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1">
+            <label className="block font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1">
               Framework
             </label>
             <div className="flex items-center gap-2">
@@ -1097,13 +1097,13 @@ function ServerSettingsView({
                 {server?.framework?.toUpperCase() || 'Not detected'}
               </span>
             </div>
-            <p className="font-sans text-[10px] text-[rgba(255,255,255,0.3)] mt-1">
+            <p className="font-sans text-xs text-[rgba(255,255,255,0.3)] mt-1">
               Auto-detected from server scan
             </p>
           </div>
 
           <div>
-            <label className="block font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1">
+            <label className="block font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1">
               Status
             </label>
             <div className="flex items-center gap-2">
@@ -1119,7 +1119,7 @@ function ServerSettingsView({
               </span>
             </div>
             {server?.lastSeenAt && (
-              <p className="font-sans text-[10px] text-[rgba(255,255,255,0.3)] mt-1">
+              <p className="font-sans text-xs text-[rgba(255,255,255,0.3)] mt-1">
                 Last seen: {new Date(server.lastSeenAt).toLocaleString()}
               </p>
             )}
@@ -1127,7 +1127,7 @@ function ServerSettingsView({
         </div>
 
         <div>
-          <label className="block font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1">
+          <label className="block font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1">
             Server Directory
           </label>
           <div className="flex gap-2">
@@ -1146,7 +1146,7 @@ function ServerSettingsView({
               {saving ? 'Saving...' : 'Save'}
             </button>
           </div>
-          <p className="font-sans text-[10px] text-[rgba(255,255,255,0.3)] mt-1">
+          <p className="font-sans text-xs text-[rgba(255,255,255,0.3)] mt-1">
             Path to your FiveM server directory (e.g., C:/servers/my-server)
           </p>
         </div>
@@ -1160,7 +1160,7 @@ function ServerSettingsView({
             <button
               onClick={onRegenerate}
               disabled={regenerating}
-              className="flex items-center gap-1.5 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors border border-[rgba(255,255,255,0.08)] disabled:opacity-50"
+              className="flex items-center gap-1.5 px-2.5 py-1 font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors border border-[rgba(255,255,255,0.08)] disabled:opacity-50"
             >
               <RefreshCw className={`w-3 h-3 ${regenerating ? 'animate-spin' : ''}`} />
               Regenerate
@@ -1177,7 +1177,7 @@ function ServerSettingsView({
               <Copy className="w-4 h-4" />
             </button>
           </div>
-          <p className="font-sans text-[10px] text-[rgba(255,255,255,0.3)]">
+          <p className="font-sans text-xs text-[rgba(255,255,255,0.3)]">
             Expires: {pairing.expiresAt.toLocaleString()}
           </p>
           {pairingError && (

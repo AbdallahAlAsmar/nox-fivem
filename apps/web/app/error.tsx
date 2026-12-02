@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect } from 'react';
 
 export default function ErrorBoundary({
@@ -14,21 +15,32 @@ export default function ErrorBoundary({
   }, [error]);
 
   return (
-    <div className="min-h-screen bg-[#111315] flex items-center justify-center p-6">
-      <div className="text-center">
-        <div className="font-mono text-8xl font-bold text-[rgba(255,255,255,0.1)] mb-4">!</div>
-        <h1 className="font-mono text-sm uppercase tracking-[0.2em] text-white mb-2">
-          Application Error
+    <div className="min-h-screen bg-[#0B0C0E] text-[#F4F1E9] flex items-center justify-center p-6">
+      <div className="w-full max-w-md rounded-[8px] border border-[#23262B] bg-[#121417] p-6 text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-[6px] border border-[#E83708]/40 bg-[#E83708]/12 font-mono text-xl font-bold text-[#E83708]">
+          !
+        </div>
+        <h1 className="font-sans text-lg font-semibold text-[#F4F1E9] mb-2">
+          Something went wrong
         </h1>
-        <p className="font-sans text-sm text-[rgba(255,255,255,0.4)] mb-6 max-w-md">
-          {error.message || 'Something went wrong'}
+        <p className="font-sans text-sm text-[#9E988E] mb-6">
+          An unexpected error interrupted this page. Your saved data and server files were not modified.
         </p>
-        <button
-          onClick={() => reset()}
-          className="inline-flex items-center gap-2 px-5 py-2.5 font-mono text-xs uppercase tracking-[1.4px] text-[#111315] bg-[#E83708] hover:bg-[#d43106] font-semibold transition-opacity duration-100"
-        >
-          Try again
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => reset()}
+            className="inline-flex min-h-[40px] items-center justify-center rounded-[6px] bg-[#E83708] px-5 py-2.5 font-sans text-xs font-semibold text-[#0B0C0E] hover:bg-[#d43106] transition-colors"
+          >
+            Try again
+          </button>
+          <Link
+            href="/"
+            className="inline-flex min-h-[40px] items-center justify-center rounded-[6px] border border-[#414548] bg-[#181A1D] px-4 py-2.5 font-sans text-xs font-medium text-[#F4F1E9] hover:border-[#9E988E] transition-colors"
+          >
+            Back home
+          </Link>
+        </div>
       </div>
     </div>
   );

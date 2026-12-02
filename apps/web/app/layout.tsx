@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { KeyboardShortcuts } from '@/components/layout/KeyboardShortcuts';
 import SmoothScroll from '@/components/motion/SmoothScroll';
 import { AnalyticsProvider } from '@/components/analytics/AnalyticsProvider';
+import { OfflineBanner } from '@/components/ui/OfflineBanner';
 import './globals.css';
 
 const hasValidClerkConfig =
@@ -89,6 +90,7 @@ export default function RootLayout({
                   <SmoothScroll>{children}</SmoothScroll>
                   <KeyboardShortcuts />
                   <AnalyticsProvider />
+                  <OfflineBanner />
                   <Toaster
                     position="bottom-right"
                     toastOptions={{

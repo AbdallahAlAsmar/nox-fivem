@@ -302,7 +302,7 @@ export default function DocsPage() {
                     className="w-full text-left p-3 hover:bg-white/5 transition-colors border-b border-white/5 last:border-0"
                   >
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="font-mono text-[10px] text-[#E83708] uppercase">{result.section}</span>
+                      <span className="font-mono text-xs text-[#E83708] uppercase">{result.section}</span>
                       <span className="font-mono text-xs text-white">{result.item.title}</span>
                     </div>
                     <p className="font-sans text-xs text-white/50 line-clamp-1">
@@ -398,13 +398,13 @@ export default function DocsPage() {
                             transition={{ duration: 0.2 }}
                             className="mt-4 pt-4 border-t border-white/10"
                           >
-                            <p className="font-mono text-[10px] uppercase tracking-wider text-white/40 mb-3">
+                            <p className="font-mono text-xs uppercase tracking-wider text-white/40 mb-3">
                               Resolution Steps
                             </p>
                             <ol className="space-y-2">
                               {(item as any).steps.map((step: string, si: number) => (
                                 <li key={si} className="flex items-start gap-3">
-                                  <span className="w-5 h-5 rounded-full bg-[#E83708]/20 text-[#E83708] font-mono text-[10px] flex items-center justify-center flex-shrink-0 mt-0.5">
+                                  <span className="w-5 h-5 rounded-full bg-[#E83708]/20 text-[#E83708] font-mono text-xs flex items-center justify-center flex-shrink-0 mt-0.5">
                                     {si + 1}
                                   </span>
                                   <span className="font-sans text-xs text-white/60">{step}</span>
@@ -460,14 +460,14 @@ export default function DocsPage() {
                   href="https://github.com/nousresearch/nox-fivem/issues"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#E83708]/15 border border-[#E83708]/30 text-[#E83708] font-mono text-[10px] uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#E83708]/15 border border-[#E83708]/30 text-[#E83708] font-mono text-xs uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors"
                 >
                   <ExternalLink className="w-3 h-3" />
                   GitHub Issues
                 </a>
                 <a
                   href="/dashboard"
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 border border-white/10 text-white/60 font-mono text-[10px] uppercase tracking-wider hover:bg-white/10 transition-colors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-white/5 border border-white/10 text-white/60 font-mono text-xs uppercase tracking-wider hover:bg-white/10 transition-colors"
                 >
                   <ArrowUpCircle className="w-3 h-3" />
                   Back to Dashboard

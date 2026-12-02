@@ -199,7 +199,7 @@ export default function ServerConnectPage() {
           </div>
         )}
 
-        <p className="mt-6 text-center font-mono text-[10px] text-[rgba(255,255,255,0.25)] uppercase tracking-wider">
+        <p className="mt-6 text-center font-mono text-xs text-[rgba(255,255,255,0.25)] uppercase tracking-wider">
           The desktop app will connect automatically once it submits the pairing
           code.
         </p>
@@ -254,7 +254,7 @@ function ConnectedView({
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1.5">
+              <label className="block font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1.5">
                 Server ID
               </label>
               <code className="block px-3 py-2 bg-[#111315] border border-[rgba(255,255,255,0.08)] font-mono text-xs text-[#E83708] truncate">
@@ -262,7 +262,7 @@ function ConnectedView({
               </code>
             </div>
             <div>
-              <label className="block font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1.5">
+              <label className="block font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)] mb-1.5">
                 Framework
               </label>
               <p className="px-3 py-2 bg-[#111315] border border-[rgba(255,255,255,0.08)] font-mono text-xs text-white uppercase">

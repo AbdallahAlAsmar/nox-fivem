@@ -16,8 +16,7 @@ export default function Features() {
       <div className="mx-auto max-w-7xl px-6 md:px-12">
         <ScrollReveal>
           <ScrollParallax y={[18, -22]} className="max-w-3xl">
-            <p className="brand-eyebrow">Operating Principles</p>
-            <h2 id="principles-heading" className="brand-display mt-5 text-5xl font-black uppercase tracking-tight text-[#F4F1E9] md:text-7xl">
+            <h2 id="principles-heading" className="brand-display text-5xl font-black uppercase tracking-tight text-[#F4F1E9] md:text-7xl">
               Build with a<br /><span className="text-[#E83708]">clear signal.</span>
             </h2>
             <p className="mt-6 max-w-xl text-base leading-relaxed text-[#B6B0A4] md:text-lg">
@@ -34,7 +33,7 @@ export default function Features() {
                   <span className="flex h-11 w-11 items-center justify-center rounded-sm bg-[#E83708]/15 text-[#E83708] transition-transform duration-300 group-hover:scale-110">
                     <Icon aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
                   </span>
-                  <span className="font-mono text-[11px] tracking-[0.16em] text-[#68665F]">{index}</span>
+                  <span className="font-mono text-xs tracking-[0.16em] text-[#9E988E]">{index}</span>
                 </div>
                 <h3 className="mt-auto pt-12 text-base font-semibold tracking-tight text-[#F4F1E9]">{title}</h3>
                 <p className="mt-3 text-sm leading-relaxed text-[#B6B0A4]">{body}</p>

@@ -359,7 +359,7 @@ export default function AccountPage() {
                     {linkedProviders.map((acct) => (
                       <span
                         key={acct.provider}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] rounded text-[10px] font-mono uppercase tracking-wider text-[rgba(255,255,255,0.6)]"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] rounded text-xs font-mono uppercase tracking-wider text-[rgba(255,255,255,0.6)]"
                       >
                         <span
                           className="w-2 h-2 rounded-full inline-block"
@@ -393,7 +393,7 @@ export default function AccountPage() {
                 <div className="flex items-center justify-between py-2 border-b border-[rgba(255,255,255,0.06)]">
                   <div className="flex items-center gap-2.5">
                     <User className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
+                    <span className="font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
                       Display Name
                     </span>
                   </div>
@@ -413,7 +413,7 @@ export default function AccountPage() {
                 <div className="flex items-center justify-between py-2 border-b border-[rgba(255,255,255,0.06)]">
                   <div className="flex items-center gap-2.5">
                     <Mail className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
+                    <span className="font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
                       Email
                     </span>
                   </div>
@@ -422,7 +422,7 @@ export default function AccountPage() {
                 <div className="flex items-center justify-between py-2 border-b border-[rgba(255,255,255,0.06)]">
                   <div className="flex items-center gap-2.5">
                     <Calendar className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
+                    <span className="font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
                       Joined
                     </span>
                   </div>
@@ -431,11 +431,11 @@ export default function AccountPage() {
                 <div className="flex items-center justify-between py-2">
                   <div className="flex items-center gap-2.5">
                     <Key className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
+                    <span className="font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
                       User ID
                     </span>
                   </div>
-                  <span className="font-mono text-[11px] text-[rgba(255,255,255,0.3)] truncate max-w-[160px]" title={user?.id}>
+                  <span className="font-mono text-xs text-[rgba(255,255,255,0.3)] truncate max-w-[160px]" title={user?.id}>
                     {user?.id}
                   </span>
                 </div>
@@ -471,7 +471,7 @@ export default function AccountPage() {
                         <p className="font-mono text-xs uppercase tracking-wider text-white">
                           {getProviderLabel(acct.provider)}
                         </p>
-                        <p className="font-sans text-[11px] text-[rgba(255,255,255,0.35)] truncate">
+                        <p className="font-sans text-xs text-[rgba(255,255,255,0.35)] truncate">
                           {acct.identifier}
                         </p>
                       </div>
@@ -527,7 +527,7 @@ export default function AccountPage() {
                   </div>
                   <button
                     onClick={handleLogout}
-                    className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-[rgba(255,255,255,0.6)] border border-[rgba(255,255,255,0.12)] hover:border-[rgba(255,80,80,0.4)] hover:text-white transition-colors duration-100"
+                    className="flex items-center gap-1.5 px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.6)] border border-[rgba(255,255,255,0.12)] hover:border-[rgba(255,80,80,0.4)] hover:text-white transition-colors duration-100"
                   >
                     <LogOut className="w-3.5 h-3.5" />
                     Sign Out
@@ -544,7 +544,7 @@ export default function AccountPage() {
                   </div>
                   <button
                     onClick={handleDeleteAccount}
-                    className="px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-[#ff5050] border border-[rgba(255,80,80,0.3)] hover:bg-[rgba(255,80,80,0.1)] transition-colors duration-100"
+                    className="px-3 py-1.5 font-mono text-xs uppercase tracking-wider text-[#ff5050] border border-[rgba(255,80,80,0.3)] hover:bg-[rgba(255,80,80,0.1)] transition-colors duration-100"
                   >
                     Delete
                   </button>
@@ -603,15 +603,15 @@ export default function AccountPage() {
                         <div className="flex items-center gap-2">
                           <p className="font-mono text-xs text-white truncate">{key.name}</p>
                           {key.revokedAt && (
-                            <span className="px-1.5 py-0.5 bg-[rgba(239,68,68,0.1)] text-[#ef4444] font-mono text-[9px] uppercase tracking-wider rounded">
+                            <span className="px-1.5 py-0.5 bg-[rgba(239,68,68,0.1)] text-[#ef4444] font-mono text-xs uppercase tracking-wider rounded">
                               Revoked
                             </span>
                           )}
                         </div>
-                        <p className="font-mono text-[11px] text-[rgba(255,255,255,0.4)] mt-0.5">
+                        <p className="font-mono text-xs text-[rgba(255,255,255,0.4)] mt-0.5">
                           {key.prefix ?? 'nox_'}••••••••
                         </p>
-                        <p className="font-mono text-[10px] text-[rgba(255,255,255,0.25)] mt-0.5">
+                        <p className="font-mono text-xs text-[rgba(255,255,255,0.25)] mt-0.5">
                           Created {new Date(key.createdAt).toLocaleDateString()}
                           {key.lastUsedAt && ` · Last used ${new Date(key.lastUsedAt).toLocaleDateString()}`}
                         </p>
@@ -698,7 +698,7 @@ export default function AccountPage() {
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="font-mono text-xs text-white">{event.message}</p>
-                        <p className="font-sans text-[11px] text-[rgba(255,255,255,0.4)] mt-0.5">
+                        <p className="font-sans text-xs text-[rgba(255,255,255,0.4)] mt-0.5">
                           {event.ipAddress && <span className="mr-2">IP: {event.ipAddress}</span>}
                           {new Date(event.timestamp).toLocaleString()}
                         </p>

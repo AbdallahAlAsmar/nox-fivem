@@ -19,7 +19,7 @@ export default function AgentStatusBadge() {
             className="flex items-center gap-2"
           >
             <Loader2 className="w-3 h-3 animate-spin text-white/40" />
-            <span className="font-mono text-[10px] uppercase tracking-wider text-white/40">
+            <span className="font-mono text-xs uppercase tracking-wider text-white/40">
               Checking...
             </span>
           </motion.div>
@@ -35,11 +35,11 @@ export default function AgentStatusBadge() {
               <CheckCircle2 className="w-3 h-3 text-emerald-400" />
               <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 bg-emerald-400 rounded-full animate-pulse" />
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-400">
+            <span className="font-mono text-xs uppercase tracking-wider text-emerald-400">
               Agent Online
             </span>
             {status.total > 0 && (
-              <span className="font-mono text-[9px] text-emerald-400/60">
+              <span className="font-mono text-xs text-emerald-400/60">
                 ({status.total})
               </span>
             )}
@@ -53,7 +53,7 @@ export default function AgentStatusBadge() {
             className="flex items-center gap-2"
           >
             <XCircle className="w-3 h-3 text-rose-400" />
-            <span className="font-mono text-[10px] uppercase tracking-wider text-rose-400">
+            <span className="font-mono text-xs uppercase tracking-wider text-rose-400">
               Agent Offline
             </span>
           </motion.div>

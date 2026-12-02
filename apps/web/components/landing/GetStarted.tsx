@@ -1,14 +1,26 @@
+'use client';
+
 import Link from 'next/link';
 import { ArrowRight, Sparkles } from 'lucide-react';
+import { motion, useReducedMotion } from 'framer-motion';
 
 export default function GetStarted() {
+  const reduceMotion = useReducedMotion();
+  const ease = [0.16, 1, 0.3, 1] as const;
+
   return (
     <section
       id="get-started"
       className="border-t border-[#23262B] bg-[#0B0C0E] py-16 text-[#F4F1E9] md:py-20"
       aria-labelledby="get-started-heading"
     >
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-6 md:px-10 lg:flex-row lg:items-end lg:justify-between">
+      <motion.div
+        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.2 }}
+        transition={{ duration: 0.35, ease }}
+        className="mx-auto flex max-w-7xl flex-col gap-6 px-6 md:px-10 lg:flex-row lg:items-end lg:justify-between"
+      >
         <div className="max-w-2xl">
           <h2
             id="get-started-heading"
@@ -25,7 +37,7 @@ export default function GetStarted() {
           <Link
             href="/prompt"
             data-track="cta.open_prompt_studio"
-            className="brand-button-primary"
+            className="group brand-button-primary"
           >
             <Sparkles aria-hidden="true" className="h-4 w-4" />
             Open Prompt Studio
@@ -33,12 +45,16 @@ export default function GetStarted() {
           <Link
             href="/sign-up"
             data-track="cta.create_workspace"
-            className="brand-button-secondary"
+            className="group brand-button-secondary"
           >
-            Create FiveM workspace <ArrowRight aria-hidden="true" className="h-4 w-4" />
+            Create FiveM workspace{' '}
+            <ArrowRight
+              aria-hidden="true"
+              className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"
+            />
           </Link>
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }

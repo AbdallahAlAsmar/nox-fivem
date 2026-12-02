@@ -13,50 +13,47 @@ export function OnboardingTour() {
     const lastRun = localStorage.getItem('nox-tour-last-run');
     const onboardingComplete = localStorage.getItem('nox-onboarding-complete');
     const now = Date.now();
-    const skip = lastRun && now - parseInt(lastRun) < 24 * 60 * 60 * 1000;
-    // Auto-start tour if onboarding was just completed
-    if (!skip && (onboardingComplete === 'true')) {
+    const skip = lastRun && now - parseInt(lastRun, 10) < 24 * 60 * 60 * 1000;
+    if (!skip && onboardingComplete === 'true') {
       setRun(true);
       localStorage.removeItem('nox-onboarding-complete');
-    } else if (!skip) {
-      setRun(true);
     }
   }, []);
 
   const steps: Step[] = [
     {
       target: '[data-tour="dashboard-header"]',
-      content: 'Welcome to NOXES! This is your command center. Let us show you around.',
+      content: 'Welcome to NOXES. Select any connected server or navigate modules from here.',
       placement: 'bottom',
     },
     {
       target: '[data-tour="server-cards"]',
-      content: 'Your connected FiveM servers appear here. Each card shows live player count and status.',
+      content: 'Your connected FiveM servers appear here with live player counts, FPS, and agent status.',
       placement: 'bottom',
     },
     {
-      target: '[data-tour="nav-chat"]',
-      content: 'Chat with the AI to request changes, create scripts, or debug issues. Everything is tracked in threads.',
+      target: '[data-tour="nav-servers"]',
+      content: 'Open any server to chat with the FiveM AI agent, scan resources, and propose file diffs.',
       placement: 'right',
     },
     {
       target: '[data-tour="nav-changes"]',
-      content: 'Review proposed changes, compare diffs, and approve or reject with a single click.',
+      content: 'Review proposed changes, inspect unified diffs, and approve or reject before deployment.',
       placement: 'right',
     },
     {
       target: '[data-tour="nav-resources"]',
-      content: 'Install and manage FiveM resources. Track installation progress and roll back if needed.',
+      content: 'Browse server resources, edit manifests and configs, or roll back snapshots.',
       placement: 'right',
     },
     {
       target: '[data-tour="nav-docs"]',
-      content: 'Access documentation, troubleshooting guides, and API references whenever you need them.',
+      content: 'Read setup guides, agent connection instructions, and CLI references.',
       placement: 'right',
     },
     {
       target: '[data-tour="user-menu"]',
-      content: 'Manage your account, API keys, and billing settings here.',
+      content: 'Manage your account, plan usage, and workspace settings here.',
       placement: 'left',
     },
   ];
@@ -86,13 +83,14 @@ export function OnboardingTour() {
           width: 0,
         },
         overlay: {
-          background: 'rgba(0, 0, 0, 0.5)',
+          background: '#0B0C0E',
+          opacity: 0.72,
         },
         tooltip: {
-          background: '#202326',
-          border: '1px solid rgba(255,255,255,0.1)',
+          background: '#121417',
+          border: '1px solid #23262B',
           borderRadius: 8,
-          color: 'rgba(255, 255, 255, 0.9)',
+          color: '#F4F1E9',
           maxWidth: 380,
           padding: 16,
         },
@@ -101,20 +99,20 @@ export function OnboardingTour() {
         },
         buttonPrimary: {
           background: '#E83708',
-          borderRadius: 4,
-          color: '#fff',
-          fontSize: 13,
-          fontWeight: 500,
-          padding: '6px 12px',
+          borderRadius: 6,
+          color: '#0B0C0E',
+          fontSize: 12,
+          fontWeight: 600,
+          padding: '8px 14px',
         },
         buttonBack: {
-          color: 'rgba(255, 255, 255, 0.6)',
-          fontSize: 13,
+          color: '#B6B0A4',
+          fontSize: 12,
           marginRight: 8,
         },
         buttonSkip: {
-          color: 'rgba(255, 255, 255, 0.4)',
-          fontSize: 13,
+          color: '#9E988E',
+          fontSize: 12,
         },
       }}
       locale={{

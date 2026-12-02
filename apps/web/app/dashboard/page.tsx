@@ -5,36 +5,27 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Server,
-  Plus,
   Activity,
-  Clock,
   CheckCircle2,
   AlertCircle,
   Users,
-  Zap,
   FileDiff,
   MessageSquare,
   RefreshCw,
   Play,
-  Pause,
-  Terminal,
   Trash2,
-  TrendingUp,
   ChevronRight,
   Plus as PlusIcon,
-  Link2,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { ORCHESTRATOR_URL } from '@/lib/config';
 import { scanResources, restartServer, createServer, deleteServer } from '@/lib/api';
 import { authedFetch } from '@/lib/auth-fetch';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '@clerk/nextjs';
-import { useState, useCallback } from 'react';
-import { ServerCardSkeleton, PlayerRowSkeleton, ResourceRowSkeleton, SettingsFieldSkeleton } from '@/components/ui/skeletons';
+import { useState } from 'react';
+import { ServerCardSkeleton } from '@/components/ui/skeletons';
 import { ConfirmDialog, useConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
-import { useTheme } from '@/context/ThemeContext';
 
 // ─── Types ──────────────────────────────────────────────────────────────────────
 
@@ -76,7 +67,7 @@ const ORCH_URL = ORCHESTRATOR_URL;
 
 async function fetchServers() {
   const res = await authedFetch(`${ORCH_URL}/api/servers`);
-  if (!res.ok) throw new Error(res.status.toString());
+  if (!res.ok) throw new Error(`Unable to load servers (HTTP ${res.status}).`);
   return res.json();
 }
 
@@ -106,27 +97,26 @@ function timeAgo(timestamp: number): string {
 
 // ─── Components ─────────────────────────────────────────────────────────────────
 
-function StatCard({ label, value, icon: Icon, color, sub, isDark }: {
+function StatCard({ label, value, icon: Icon, color, sub }: {
   label: string;
   value: string | number;
   icon: any;
   color: string;
   sub?: string;
-  isDark: boolean;
 }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={`p-4 transition-colors duration-150 ${isDark ? 'bg-[#202326]' : 'bg-white border border-gray-200'}`}
+      className="p-4 rounded-[8px] bg-[#121417] border border-[#23262B] transition-colors duration-150"
     >
       <div className="flex items-center justify-between mb-3">
         <Icon className={`w-4 h-4 ${color}`} />
-        <span className={`font-mono text-[10px] uppercase tracking-wider ${isDark ? 'text-white/30' : 'text-gray-400'}`}>{label}</span>
+        <span className="font-mono text-xs uppercase tracking-wider text-[#9E988E]">{label}</span>
       </div>
-      <div className={`font-mono text-2xl font-medium ${color}`}>{value}</div>
+      <div className={`font-mono text-2xl font-medium tabular-nums ${color}`}>{value}</div>
       {sub && (
-        <p className={`font-sans text-xs mt-1 ${isDark ? 'text-white/35' : 'text-gray-500'}`}>{sub}</p>
+        <p className="font-sans text-xs mt-1 text-[#9E988E]">{sub}</p>
       )}
     </motion.div>
   );
@@ -142,26 +132,26 @@ function ActivityItemRow({ item }: { item: ActivityItem }) {
   };
   const colorMap: Record<string, string> = {
     change: 'text-[#E83708]',
-    chat: 'text-white/50',
+    chat: 'text-[#B6B0A4]',
     scan: 'text-[#22c55e]',
     restart: 'text-[#f59e0b]',
     ban: 'text-[#ef4444]',
   };
   const Icon = iconMap[item.type] || Activity;
-  const color = colorMap[item.type] || 'text-white/40';
+  const color = colorMap[item.type] || 'text-[#9E988E]';
 
   return (
-    <div className="flex items-center gap-3 py-2.5 border-b border-[#414548]/50 last:border-0">
+    <div className="flex items-center gap-3 py-2.5 border-b border-[#23262B] last:border-0">
       <div className={`w-7 h-7 flex items-center justify-center flex-shrink-0 ${color}`}>
         <Icon className="w-3.5 h-3.5" />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="font-sans text-xs text-white/70 leading-[1.5]">{item.message}</p>
-        <p className="font-mono text-[10px] text-white/30 uppercase tracking-wider mt-0.5">
+        <p className="font-sans text-xs text-[#F4F1E9] leading-[1.5]">{item.message}</p>
+        <p className="font-mono text-xs text-[#9E988E] uppercase tracking-wider mt-0.5">
           {item.serverName} · {timeAgo(item.timestamp)}
         </p>
       </div>
-      <ChevronRight className="w-3.5 h-3.5 text-white/15 flex-shrink-0" />
+      <ChevronRight className="w-3.5 h-3.5 text-[#9E988E] flex-shrink-0" />
     </div>
   );
 }
@@ -172,17 +162,14 @@ function ServerCard({
   onScan,
   onRestart,
   onDelete,
-  isDark,
 }: {
   server: ServerData;
   pendingChanges: number;
   onScan: (id: string) => void;
-  onRestart: (id: string) => void;
+  onRestart: (server: ServerData) => void;
   onDelete: (server: ServerData) => void;
-  isDark: boolean;
 }) {
   const [scanning, setScanning] = useState(false);
-  const [restarting, setRestarting] = useState(false);
 
   const handleScan = async () => {
     setScanning(true);
@@ -196,130 +183,127 @@ function ServerCard({
     }
   };
 
-  const handleRestart = async () => {
-    setRestarting(true);
-    try {
-      await onRestart(server.id);
-      toast.success('Restart command sent');
-    } catch {
-      toast.error('Restart failed');
-    } finally {
-      setRestarting(false);
-    }
-  };
-
   return (
-    <Link
-      href={`/dashboard/servers/${server.id}`}
-      className={`group block bg-[#202326] hover:bg-[#2D3237] transition-colors duration-100 rounded ${isDark ? '' : 'ring-1 ring-gray-200'}`}
-    >
+    <article className="bg-[#121417] border border-[#23262B] hover:border-[#414548] transition-colors duration-100 rounded-[8px]">
       {/* Header row */}
-      <div className="flex items-start justify-between px-5 pt-4 pb-3">
+      <div className="flex items-start justify-between gap-3 px-5 pt-4 pb-3">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div
-            className={`w-2 h-2 flex-shrink-0 ${
+          <span
+            aria-hidden="true"
+            className={`w-2 h-2 rounded-full flex-shrink-0 ${
               server.status === 'online' && server.hasAgent
-                ? 'bg-[#22c55e] shadow-[0_0_8px_rgba(34,197,94,0.6)]'
+                ? 'bg-[#22c55e]'
                 : server.status === 'offline'
-                ? 'bg-white/20'
-                : 'bg-[#f59e0b] shadow-[0_0_8px_rgba(245,158,11,0.6)]'
+                ? 'bg-[#414548]'
+                : 'bg-[#f59e0b]'
             }`}
           />
           <div className="min-w-0">
-            <h2 className="font-mono text-sm font-medium text-white truncate group-hover:text-white transition-colors duration-100">
+            <Link
+              href={`/dashboard/servers/${server.id}`}
+              className="font-mono text-sm font-medium text-[#F4F1E9] hover:text-[#E83708] transition-colors truncate block"
+            >
               {server.name}
-            </h2>
-            <p className="font-mono text-[10px] text-white/30 truncate mt-0.5">{server.id}</p>
+            </Link>
+            <p className="font-mono text-xs text-[#9E988E] uppercase mt-0.5">
+              {server.framework || 'FiveM'}
+            </p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5 flex-shrink-0 ml-3">
+        <div className="flex items-center gap-1.5 flex-wrap justify-end flex-shrink-0">
           {server.status === 'online' && server.hasAgent ? (
-            <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 bg-[rgba(34,197,94,0.1)] text-[#22c55e]">
+            <span className="font-mono text-xs uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#22c55e]/12 text-[#22c55e]">
               Connected
             </span>
           ) : server.hasAgent || server.status === 'paired' ? (
-            <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 bg-[rgba(232, 55, 8,0.1)] text-[#E83708]">
-              Ready to connect
+            <span className="font-mono text-xs uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#E83708]/12 text-[#E83708]">
+              Agent offline
             </span>
           ) : (
-            <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 bg-[rgba(245,158,11,0.12)] text-[#f59e0b]">
-              Connect desktop app →
+            <span className="font-mono text-xs uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#f59e0b]/12 text-[#f59e0b]">
+              Setup required
             </span>
           )}
           {pendingChanges > 0 && (
-            <span className="font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 bg-[rgba(245,158,11,0.1)] text-[#f59e0b]">
-              {pendingChanges} changes
+            <span className="font-mono text-xs uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#f59e0b]/12 text-[#f59e0b]">
+              {pendingChanges} pending
             </span>
           )}
         </div>
       </div>
 
-      {/* Framework & metadata row */}
+      {/* Metadata row */}
       <div className="px-5 pb-3">
-        <div className="flex items-center gap-4 flex-wrap">
-          <span className="font-mono text-xs text-white/60 uppercase">
-            {server.framework || 'UNKNOWN'}
-          </span>
-          <span className="text-white/15">·</span>
-          <span className="font-mono text-xs text-white/40">{server.resourceCount} resources</span>
+        <div className="flex items-center gap-3 flex-wrap text-xs font-mono text-[#B6B0A4]">
+          <span className="tabular-nums">{server.resourceCount} resources</span>
           {server.playerCount > 0 && (
             <>
-              <span className="text-white/15">·</span>
-              <span className="flex items-center gap-1.5 font-mono text-xs text-white/40">
-                <span className="relative flex h-1.5 w-1.5">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22c55e] opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#22c55e]"></span>
-                </span>
+              <span className="text-[#414548]">·</span>
+              <span className="flex items-center gap-1.5 tabular-nums">
+                <span className="inline-flex rounded-full h-1.5 w-1.5 bg-[#22c55e]" aria-hidden="true" />
                 {server.playerCount}/{server.maxPlayers} players
               </span>
             </>
           )}
           {server.fps > 0 && (
             <>
-              <span className="text-white/15">·</span>
-              <span className="font-mono text-xs text-white/40">{server.fps} FPS</span>
+              <span className="text-[#414548]">·</span>
+              <span className="tabular-nums">{server.fps} FPS</span>
             </>
           )}
         </div>
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-between px-5 py-3 border-t border-[#414548]/50">
-        <span className="font-mono text-[10px] text-white/25">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3 border-t border-[#23262B]">
+        <Link
+          href={`/dashboard/servers/${server.id}`}
+          className="font-mono text-xs text-[#9E988E] hover:text-[#F4F1E9] transition-colors"
+        >
           {server.status === 'online' && server.hasAgent
             ? server.lastSeenAt
               ? `Last seen ${timeAgo(new Date(server.lastSeenAt).getTime())}`
-              : 'No recent activity'
-            : 'Not connected — open to set up the desktop app'}
-        </span>
-        {/* Card actions are mouse-only spans: nesting real <button>s inside the
-            card's <Link> is invalid HTML, and the ruling is that keyboard users
-            navigate with the link itself (full controls live on the server page). */}
-        <div className="flex items-center gap-2">
-          <span
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!scanning) handleScan(); }}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white/50 hover:text-white hover:bg-white/5 transition-colors duration-100 ${scanning ? 'opacity-50' : ''}`}
+              : 'Open workspace →'
+            : server.hasAgent || server.status === 'paired'
+              ? 'Open workspace →'
+              : 'Connect desktop app →'}
+        </Link>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleScan}
+            disabled={scanning}
+            title="Scan local FiveM resources and fxmanifest dependencies"
+            aria-label={`Scan resources for ${server.name}`}
+            className="flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-[4px] font-sans text-xs font-medium text-[#B6B0A4] hover:text-[#F4F1E9] hover:bg-[#202326] disabled:opacity-50 transition-colors"
           >
-            <RefreshCw className={`w-3 h-3 ${scanning ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${scanning ? 'animate-spin' : ''}`} />
             Scan
-          </span>
-          <span
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!restarting) handleRestart(); }}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white/50 hover:text-white hover:bg-white/5 transition-colors duration-100 ${restarting ? 'opacity-50' : ''}`}
+          </button>
+          <button
+            type="button"
+            onClick={() => onRestart(server)}
+            title="Restart this FiveM server (asks for confirmation)"
+            aria-label={`Restart ${server.name}`}
+            className="flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-[4px] font-sans text-xs font-medium text-[#B6B0A4] hover:text-[#F4F1E9] hover:bg-[#202326] transition-colors"
           >
-            <Play className="w-3 h-3" />
+            <Play className="w-3.5 h-3.5" />
             Restart
-          </span>
-          <span
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(server); }}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white/30 hover:text-[#ef4444] hover:bg-[rgba(239,68,68,0.08)] transition-colors duration-100"
+          </button>
+          <span className="mx-1 h-4 w-px bg-[#23262B]" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => onDelete(server)}
+            title="Delete server (requires typing the server name)"
+            aria-label={`Delete ${server.name}`}
+            className="flex min-h-[40px] sm:min-h-[34px] items-center gap-1.5 px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-[4px] font-sans text-xs font-medium text-[#9E988E] hover:text-[#ef4444] hover:bg-[#ef4444]/10 transition-colors"
           >
-            <Trash2 className="w-3 h-3" />
+            <Trash2 className="w-3.5 h-3.5" />
             Delete
-          </span>
+          </button>
         </div>
       </div>
-    </Link>
+    </article>
   );
 }
 
@@ -328,8 +312,6 @@ function ServerCard({
 export default function DashboardPage() {
   const router = useRouter();
   const { isSignedIn } = useAuth();
-  const { theme } = useTheme();
-  const isDark = theme === 'dark';
   const { data: servers, isLoading, error, mutate } = useSWR('servers', fetchServers, {
     fallbackData: [],
     refreshInterval: 5000,
@@ -346,6 +328,7 @@ export default function DashboardPage() {
   const [newServerName, setNewServerName] = useState('');
   const [createdServerName, setCreatedServerName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [createdServer, setCreatedServer] = useState<{ id: string; pairingCode: string; pairing: { code: string; expiresAt: Date }; connect?: { serverId: string; agentDeviceId: string; wsUrl: string } } | null>(null);
   const { dialog, confirm, close: closeConfirm } = useConfirmDialog();
 
@@ -357,7 +340,7 @@ export default function DashboardPage() {
   const onlineServers = displayServers.filter((s) => s.status === 'online' && s.hasAgent).length;
   const pendingChanges = allChanges?.filter((c: Change) => c.status === 'pending').length ?? 0;
   const today = new Date().toDateString();
-  const aiMessagesToday = allChanges?.filter(
+  const changesToday = allChanges?.filter(
     (c: Change) => new Date(c.createdAt).toDateString() === today,
   ).length ?? 0;
 
@@ -404,34 +387,49 @@ export default function DashboardPage() {
   }
 
   const handleScan = async (serverId: string) => {
-    try {
-      await scanResources(serverId);
-      mutate();
-    } catch (e) {
-      toast.error('Scan failed');
-    }
+    await scanResources(serverId);
+    mutate();
   };
 
-  const handleRestart = async (serverId: string) => {
-    try {
-      await restartServer(serverId);
-      toast.success('Restart command sent');
-    } catch (e) {
-      toast.error('Restart failed');
-    }
+  const handleRestart = (server: ServerData) => {
+    const playerNote =
+      server.playerCount > 0
+        ? ` ${server.playerCount} connected player${server.playerCount === 1 ? '' : 's'} will be disconnected.`
+        : '';
+    confirm({
+      title: 'Restart FiveM Server',
+      message: `Restart "${server.name}"?${playerNote} This sends a restart command to the desktop agent.`,
+      confirmText: 'Restart Server',
+      cancelText: 'Cancel',
+      variant: 'danger',
+      onConfirm: async () => {
+        try {
+          await restartServer(server.id);
+          toast.success(`Restart command sent to ${server.name}`);
+        } catch {
+          toast.error('Restart failed');
+        }
+      },
+    });
   };
 
   const handleCreateServer = async () => {
-    if (!newServerName.trim()) return;
+    if (!newServerName.trim()) {
+      setCreateError('Please enter a server name.');
+      return;
+    }
+    setCreateError('');
     setCreating(true);
     try {
-      const result = await createServer(newServerName);
+      const result = await createServer(newServerName.trim());
       setCreatedServerName(newServerName.trim());
       setCreatedServer(result);
-      toast.success(`Server "${newServerName}" created and ready`);
+      toast.success(`Server "${newServerName.trim()}" created and ready`);
       setNewServerName('');
       mutate();
     } catch (e) {
+      const msg = e instanceof Error ? e.message : 'Failed to create server. Please try again.';
+      setCreateError(msg);
       toast.error('Failed to create server');
     } finally {
       setCreating(false);
@@ -441,9 +439,10 @@ export default function DashboardPage() {
   const handleDeleteServer = (server: ServerData) => {
     confirm({
       title: 'Delete Server',
-      message: `Type-to-confirm deletion is available on the server's Settings page. Delete "${server.name}" now? This action cannot be undone.`,
-      confirmText: 'Delete',
+      message: `Delete "${server.name}"? This removes the server registration from NOXES and cannot be undone.`,
+      confirmText: 'Delete Server',
       cancelText: 'Cancel',
+      requireConfirmText: server.name,
       variant: 'danger',
       onConfirm: async () => {
         try {
@@ -459,8 +458,12 @@ export default function DashboardPage() {
     });
   };
 
+  const openCommandPalette = () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true }));
+  };
+
   return (
-    <div className={`flex-1 overflow-y-auto transition-colors duration-150 ${isDark ? 'bg-[#111315]' : 'bg-[#f3f4f6]'}`}>
+    <div className="flex-1 overflow-y-auto bg-[#0B0C0E] text-[#F4F1E9]">
       {/* Create server modal / pairing result */}
       <AnimatePresence>
         {showCreateModal && (
@@ -470,71 +473,95 @@ export default function DashboardPage() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => { setShowCreateModal(false); setCreatedServer(null); }}
-              className="fixed inset-0 bg-black/60 z-40"
+              className="fixed inset-0 bg-[#0B0C0E]/80 z-40"
             />
             <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-sm z-50"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 8 }}
+              role="dialog"
+              aria-modal="true"
+              aria-label={createdServer ? 'Server created' : 'New Server'}
+              className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-sm z-50"
             >
-              <div className="bg-[#202326] border border-[#414548] p-5">
+              <div className="bg-[#121417] border border-[#23262B] rounded-[8px] p-5 max-h-[90dvh] overflow-y-auto">
                 {createdServer ? (
                   <div className="space-y-4">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-[rgba(34,197,94,0.1)] border border-[rgba(34,197,94,0.3)] flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-[6px] bg-[#22c55e]/12 border border-[#22c55e]/30 flex items-center justify-center">
                         <CheckCircle2 className="w-5 h-5 text-[#22c55e]" />
                       </div>
                       <div>
-                        <h3 className="font-mono text-sm text-white">Server created</h3>
-                        <p className="font-sans text-xs text-white/40 mt-0.5">Now connect it in 2 steps</p>
+                        <h3 className="font-mono text-sm text-[#F4F1E9]">Server created</h3>
+                        <p className="font-sans text-xs text-[#9E988E] mt-0.5">Now connect it in 2 steps</p>
                       </div>
                     </div>
 
-                    <ol className="space-y-3 font-sans text-xs text-white/60 leading-[1.6] list-none">
+                    <ol className="space-y-3 font-sans text-xs text-[#B6B0A4] leading-[1.6] list-none">
                       <li className="flex gap-2.5">
-                        <span className="font-mono text-[10px] text-[#E83708] mt-0.5 flex-shrink-0">1.</span>
+                        <span className="font-mono text-xs text-[#E83708] flex-shrink-0">1.</span>
                         <span>
                           Download and install the{' '}
-                          <a href="/dist/NOXES-Setup.exe" className="text-[#E83708] hover:text-white underline">NOXES desktop app</a>{' '}
+                          <a href="/dist/NOXES-Setup.exe" className="text-[#E83708] hover:text-[#F4F1E9] underline">NOXES desktop app</a>{' '}
                           on the PC running your FiveM server.
                         </span>
                       </li>
                       <li className="flex gap-2.5">
-                        <span className="font-mono text-[10px] text-[#E83708] mt-0.5 flex-shrink-0">2.</span>
-                        <span>Open the app, <strong className="text-white/80">sign in with the same account</strong>, pick "{createdServerName}" and choose your server directory — it connects automatically.</span>
+                        <span className="font-mono text-xs text-[#E83708] flex-shrink-0">2.</span>
+                        <span>Open the app, <strong className="text-[#F4F1E9]">sign in with the same account</strong>, pick &ldquo;{createdServerName}&rdquo; and choose your server directory — it connects automatically.</span>
                       </li>
                     </ol>
 
                     <button
+                      type="button"
                       onClick={() => { setShowCreateModal(false); setCreatedServer(null); }}
-                      className="w-full py-2.5 bg-[#E83708] hover:bg-[#d43106] text-[#111315] font-semibold font-mono text-xs uppercase tracking-wider transition-colors"
+                      className="w-full py-2.5 rounded-[6px] bg-[#E83708] hover:bg-[#d43106] text-[#0B0C0E] font-semibold font-sans text-xs transition-colors"
                     >
                       Got it
                     </button>
+                    <Link
+                      href="/dashboard/docs"
+                      onClick={() => { setShowCreateModal(false); setCreatedServer(null); }}
+                      className="block text-center font-sans text-xs text-[#9E988E] hover:text-[#F4F1E9] transition-colors"
+                    >
+                      Read setup &amp; troubleshooting guide →
+                    </Link>
                   </div>
                 ) : (
                   <>
-                    <h3 className="font-mono text-sm text-white mb-4">New Server</h3>
+                    <h3 className="font-sans text-sm font-semibold text-[#F4F1E9] mb-4">New Server</h3>
+                    <label htmlFor="new-server-name" className="sr-only">Server name</label>
                     <input
+                      id="new-server-name"
                       type="text"
+                      maxLength={80}
                       value={newServerName}
-                      onChange={(e) => setNewServerName(e.target.value)}
+                      onChange={(e) => {
+                        setNewServerName(e.target.value);
+                        if (createError) setCreateError('');
+                      }}
                       placeholder="Server name..."
-                      className="w-full px-3 py-2 border border-[#414548] bg-[#111315] text-white font-mono text-sm placeholder:text-white/20 focus:outline-none focus:border-[#E83708] mb-4"
+                      className="w-full px-3 py-2.5 rounded-[6px] border border-[#414548] bg-[#181A1D] text-[#F4F1E9] font-sans text-sm placeholder:text-[#9E988E] focus:outline-none focus:border-[#E83708] mb-3"
                       onKeyDown={(e) => e.key === 'Enter' && handleCreateServer()}
                     />
+                    {createError && (
+                      <p role="alert" className="mb-3 font-sans text-xs text-[#E83708]">
+                        {createError}
+                      </p>
+                    )}
                     <div className="flex gap-2 justify-end">
                       <button
-                        onClick={() => { setShowCreateModal(false); setCreatedServer(null); }}
-                        className="px-3 py-1.5 font-mono text-xs text-white/50 hover:text-white transition-colors"
+                        type="button"
+                        onClick={() => { setShowCreateModal(false); setCreatedServer(null); setCreateError(''); }}
+                        className="px-3 py-2 rounded-[6px] font-sans text-xs font-medium text-[#9E988E] hover:text-[#F4F1E9] transition-colors"
                       >
                         Cancel
                       </button>
                       <button
+                        type="button"
                         onClick={handleCreateServer}
                         disabled={creating || !newServerName.trim()}
-                        className="px-3 py-1.5 bg-[#E83708] hover:bg-[#d43106] disabled:opacity-50 text-[#111315] font-semibold font-mono text-xs uppercase tracking-wider transition-colors"
+                        className="px-4 py-2 rounded-[6px] bg-[#E83708] hover:bg-[#d43106] disabled:opacity-50 text-[#0B0C0E] font-semibold font-sans text-xs transition-colors"
                       >
                         {creating ? 'Creating...' : 'Create'}
                       </button>
@@ -555,6 +582,7 @@ export default function DashboardPage() {
           message={dialog.message}
           confirmText={dialog.confirmText}
           cancelText={dialog.cancelText}
+          requireConfirmText={dialog.requireConfirmText}
           variant={dialog.variant}
           onConfirm={dialog.onConfirm}
           onCancel={closeConfirm}
@@ -562,21 +590,30 @@ export default function DashboardPage() {
       )}
 
       {/* Top bar */}
-      <header className={`h-12 border-b flex items-center px-6 flex-shrink-0 transition-colors duration-150 ${isDark ? 'border-[#414548]/50 bg-[#202326]/30' : 'border-gray-200 bg-white/80'}`}>
-        <div className={`flex items-center gap-3 font-mono text-xs uppercase tracking-wider ${isDark ? 'text-white/40' : 'text-gray-400'}`}>
-          <span className={isDark ? 'text-white font-medium' : 'text-gray-900 font-medium'}>Servers</span>
-          <span className={isDark ? 'text-white/20' : 'text-gray-300'}>/</span>
+      <header className="h-14 border-b border-[#23262B] bg-[#121417] flex items-center px-6 flex-shrink-0">
+        <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-wider text-[#9E988E]">
+          <span className="text-[#F4F1E9] font-medium">Servers</span>
+          <span className="text-[#414548]">/</span>
           <span>
             {isLoading
               ? 'loading...'
               : `${displayServers.length} server${displayServers.length !== 1 ? 's' : ''}`}
           </span>
         </div>
-        <div className="ml-auto flex items-center gap-2">
-          <kbd className={`hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono ${isDark ? 'text-white/30 bg-white/5' : 'text-gray-400 bg-gray-100'} rounded`}>⌘K</kbd>
+        <div className="ml-auto flex items-center gap-2.5">
           <button
+            type="button"
+            onClick={openCommandPalette}
+            title="Open command palette (⌘K)"
+            aria-label="Open command palette"
+            className="hidden sm:inline-flex items-center px-2.5 py-1.5 text-xs font-mono text-[#9E988E] bg-[#181A1D] border border-[#23262B] hover:border-[#414548] hover:text-[#F4F1E9] rounded-[6px] transition-colors"
+          >
+            ⌘K
+          </button>
+          <button
+            type="button"
             onClick={() => setShowCreateModal(true)}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#E83708]/15 border border-[#E83708]/30 text-[#E83708] font-mono text-xs uppercase tracking-wider hover:bg-[#E83708]/25 transition-colors"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-[6px] bg-[#E83708] text-[#0B0C0E] font-semibold font-sans text-xs hover:bg-[#d43106] transition-colors"
           >
             <PlusIcon className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">New Server</span>
@@ -584,7 +621,7 @@ export default function DashboardPage() {
         </div>
       </header>
 
-          <div className={`p-6 space-y-6 ${isDark ? '' : 'bg-[#f3f4f6]'}`} data-tour="server-cards">
+      <div className="p-6 space-y-6" data-tour="server-cards">
         {/* ─── Stats Row ──────────────────────────────────────────────── */}
         {totalServers > 0 && (
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -592,9 +629,8 @@ export default function DashboardPage() {
               label="Total Servers"
               value={totalServers}
               icon={Server}
-              color="text-white"
+              color="text-[#F4F1E9]"
               sub={`${onlineServers} online`}
-              isDark={isDark}
             />
             <StatCard
               label="Online"
@@ -602,31 +638,28 @@ export default function DashboardPage() {
               icon={Activity}
               color="text-[#22c55e]"
               sub={`of ${totalServers} configured`}
-              isDark={isDark}
             />
             <StatCard
-              label="AI Messages"
-              value={aiMessagesToday}
+              label="Changes Today"
+              value={changesToday}
               icon={MessageSquare}
               color="text-[#E83708]"
               sub="today"
-              isDark={isDark}
             />
             <StatCard
               label="Pending Changes"
               value={pendingChanges}
               icon={FileDiff}
-              color={pendingChanges > 0 ? 'text-[#f59e0b]' : 'text-white/50'}
+              color={pendingChanges > 0 ? 'text-[#f59e0b]' : 'text-[#9E988E]'}
               sub={pendingChanges > 0 ? 'awaiting review' : 'all applied'}
-              isDark={isDark}
             />
           </div>
         )}
 
         {/* ─── Activity Feed ──────────────────────────────────────────── */}
         {activityItems.length > 0 && (
-          <div className={`bg-[#202326] p-4 transition-colors duration-150 ${isDark ? '' : 'bg-white border border-gray-200'}`}>
-            <h3 className={`font-mono text-xs uppercase tracking-wider mb-3 ${isDark ? 'text-white/40' : 'text-gray-400'}`}>Recent Activity</h3>
+          <div className="bg-[#121417] border border-[#23262B] rounded-[8px] p-4">
+            <h3 className="font-mono text-xs uppercase tracking-wider mb-3 text-[#9E988E]">Recent Activity</h3>
             <div className="space-y-0.5">
               {activityItems.map((item) => (
                 <ActivityItemRow key={item.id} item={item} />
@@ -638,7 +671,7 @@ export default function DashboardPage() {
         {/* ─── Server Grid ────────────────────────────────────────────── */}
         <div>
           <div className="flex items-center justify-between mb-4">
-            <h2 className="font-mono text-xs uppercase tracking-wider text-white/40">Your Servers</h2>
+            <h2 className="font-mono text-xs uppercase tracking-wider text-[#9E988E]">Your Servers</h2>
           </div>
 
           {isLoading ? (
@@ -648,32 +681,44 @@ export default function DashboardPage() {
               ))}
             </div>
           ) : hasError ? (
-            <div className={`text-center py-16 ${isDark ? 'bg-[#202326]' : 'bg-white border border-gray-200'}`}>
-              <AlertCircle className={`w-10 h-10 mx-auto mb-4 ${isDark ? 'text-white/20' : 'text-gray-300'}`} />
-              <h3 className={`font-mono text-sm mb-2 ${isDark ? 'text-white/60' : 'text-gray-600'}`}>Failed to load servers</h3>
-              <p className={`font-sans text-xs mb-4 ${isDark ? 'text-white/30' : 'text-gray-400'}`}>Check your connection and try again</p>
+            <div className="text-center py-16 bg-[#121417] border border-[#23262B] rounded-[8px]">
+              <AlertCircle className="w-10 h-10 mx-auto mb-4 text-[#9E988E]" />
+              <h3 className="font-sans text-sm font-semibold mb-2 text-[#F4F1E9]">Failed to load servers</h3>
+              <p className="font-sans text-xs mb-4 text-[#9E988E]">
+                {error instanceof Error ? error.message : 'Check your connection and try again.'}
+              </p>
               <button
+                type="button"
                 onClick={() => mutate()}
-                className="flex items-center gap-2 px-4 py-2 bg-[#E83708] text-[#111315] font-semibold font-mono text-xs uppercase tracking-wider hover:bg-[#d43106] transition-colors mx-auto"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-[6px] bg-[#E83708] text-[#0B0C0E] font-semibold font-sans text-xs hover:bg-[#d43106] transition-colors mx-auto"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Retry
               </button>
             </div>
           ) : displayServers.length === 0 ? (
-            <div className={`text-center py-16 ${isDark ? 'bg-[#202326]' : 'bg-white border border-gray-200'}`}>
-              <Server className={`w-12 h-12 mx-auto mb-4 ${isDark ? 'text-white/15' : 'text-gray-300'}`} />
-              <h3 className={`font-mono text-sm mb-2 ${isDark ? 'text-white/60' : 'text-gray-600'}`}>No servers yet</h3>
-              <p className={`font-sans text-xs mb-4 max-w-sm mx-auto ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
-                Create your first server to get started with AI-powered management
+            <div className="text-center py-16 bg-[#121417] border border-[#23262B] rounded-[8px]">
+              <Server className="w-12 h-12 mx-auto mb-4 text-[#9E988E]" />
+              <h3 className="font-sans text-sm font-semibold mb-2 text-[#F4F1E9]">No servers yet</h3>
+              <p className="font-sans text-xs mb-4 max-w-sm mx-auto text-[#9E988E]">
+                Create your first server to pair the NOXES desktop app and track FiveM resource changes with Git checkpoints.
               </p>
-              <button
-                onClick={() => setShowCreateModal(true)}
-                className="flex items-center gap-2 px-4 py-2 bg-[#E83708] text-[#111315] font-semibold font-mono text-xs uppercase tracking-wider hover:bg-[#d43106] transition-colors mx-auto"
-              >
-                <PlusIcon className="w-3.5 h-3.5" />
-                Create Server
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-[6px] bg-[#E83708] text-[#0B0C0E] font-semibold font-sans text-xs hover:bg-[#d43106] transition-colors"
+                >
+                  <PlusIcon className="w-3.5 h-3.5" />
+                  Create Server
+                </button>
+                <Link
+                  href="/dashboard/docs"
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-[6px] border border-[#23262B] bg-[#181A1D] text-[#B6B0A4] hover:border-[#414548] hover:text-[#F4F1E9] font-sans text-xs font-medium transition-colors"
+                >
+                  Read setup docs
+                </Link>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -685,18 +730,18 @@ export default function DashboardPage() {
                   onScan={handleScan}
                   onRestart={handleRestart}
                   onDelete={handleDeleteServer}
-                  isDark={isDark}
                 />
               ))}
               {/* Create card */}
               <button
+                type="button"
                 onClick={() => setShowCreateModal(true)}
-                className="flex flex-col items-center justify-center min-h-[180px] bg-[#202326]/50 border border-dashed border-[#414548] hover:border-[#E83708]/40 hover:bg-[#202326] transition-all duration-100 rounded"
+                className="flex flex-col items-center justify-center min-h-[180px] bg-[#121417] border border-dashed border-[#414548] hover:border-[#E83708]/50 hover:bg-[#181A1D] transition-colors duration-100 rounded-[8px]"
               >
-                <div className="w-10 h-10 rounded-full flex items-center justify-center mb-3 bg-[#E83708]/10">
-                  <PlusIcon className={`w-5 h-5 ${isDark ? 'text-white/30' : 'text-gray-400'}`} />
+                <div className="w-10 h-10 rounded-[6px] flex items-center justify-center mb-3 bg-[#E83708]/12">
+                  <PlusIcon className="w-5 h-5 text-[#E83708]" />
                 </div>
-                <span className={`font-mono text-xs uppercase tracking-wider ${isDark ? 'text-white/40' : 'text-gray-500'}`}>Add Server</span>
+                <span className="font-mono text-xs uppercase tracking-wider text-[#B6B0A4]">Add Server</span>
               </button>
             </div>
           )}

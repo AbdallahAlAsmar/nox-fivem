@@ -100,27 +100,33 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-black/60 z-50"
+            className="fixed inset-0 bg-[#0B0C0E]/80 z-50"
           />
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: -20 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: -20 }}
-            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl bg-[#202326] rounded-lg shadow-2xl z-50 overflow-hidden"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Command palette"
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -12 }}
+            transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-xl bg-[#121417] border border-[#23262B] rounded-[8px] shadow-[0_16px_40px_rgba(0,0,0,0.5)] z-50 overflow-hidden"
           >
             {/* Search input */}
-            <div className="flex items-center gap-3 px-4 py-3 border-b border-white/5">
-              <Search className="w-4 h-4 text-white/30 flex-shrink-0" />
+            <div className="flex items-center gap-3 px-4 py-3 border-b border-[#23262B]">
+              <Search className="w-4 h-4 text-[#9E988E] flex-shrink-0" />
+              <label htmlFor="command-palette-search" className="sr-only">Search servers and commands</label>
               <input
+                id="command-palette-search"
                 ref={inputRef}
                 type="text"
                 value={search}
                 onChange={(e) => { setSearch(e.target.value); setSelectedIndex(0); }}
                 onKeyDown={handleKeyDown}
                 placeholder="Search servers, commands..."
-                className="flex-1 bg-transparent text-white text-sm placeholder:text-white/25 focus:outline-none"
+                className="flex-1 bg-transparent text-[#F4F1E9] text-sm placeholder:text-[#9E988E] focus:outline-none"
               />
-              <kbd className="px-1.5 py-0.5 text-[10px] text-white/30 bg-white/5 rounded font-mono">ESC</kbd>
+              <kbd className="px-1.5 py-0.5 text-xs text-[#9E988E] bg-[#181A1D] border border-[#23262B] rounded-[4px] font-mono">ESC</kbd>
             </div>
 
             {/* Results */}
@@ -128,24 +134,25 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
               {/* Servers */}
               {filteredServers.length > 0 && (
                 <div className="mb-2">
-                  <p className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-white/30 font-mono">Servers</p>
+                  <p className="px-3 py-1.5 text-xs uppercase tracking-wider text-[#9E988E] font-mono">Servers</p>
                   {filteredServers.map((server, idx) => (
                     <button
+                      type="button"
                       key={server.id}
                       onClick={() => navigateTo(`/dashboard/servers/${server.id}`)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded text-left transition-colors ${
-                        idx === selectedIndex ? 'bg-[rgba(232, 55, 8,0.15)]' : 'hover:bg-white/5'
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-left transition-colors ${
+                        idx === selectedIndex ? 'bg-[#E83708]/15' : 'hover:bg-[#181A1D]'
                       }`}
                     >
-                      <Server className={`w-4 h-4 flex-shrink-0 ${idx === selectedIndex ? 'text-[#E83708]' : 'text-white/30'}`} />
+                      <Server className={`w-4 h-4 flex-shrink-0 ${idx === selectedIndex ? 'text-[#E83708]' : 'text-[#9E988E]'}`} />
                       <div className="flex-1 min-w-0">
-                        <p className={`text-sm font-mono truncate ${idx === selectedIndex ? 'text-white' : 'text-white/70'}`}>
+                        <p className={`text-sm font-mono truncate ${idx === selectedIndex ? 'text-[#F4F1E9]' : 'text-[#B6B0A4]'}`}>
                           {server.name}
                         </p>
-                        <p className="text-[10px] text-white/30 font-mono">{server.id.slice(0, 8)}...</p>
+                        <p className="text-xs text-[#9E988E] font-mono">{server.framework || 'FiveM'}</p>
                       </div>
-                      <span className={`text-[10px] uppercase font-mono ${
-                        server.status === 'online' ? 'text-[#22c55e]' : server.status === 'offline' ? 'text-white/30' : 'text-[#f59e0b]'
+                      <span className={`text-xs uppercase font-mono ${
+                        server.status === 'online' ? 'text-[#22c55e]' : server.status === 'offline' ? 'text-[#9E988E]' : 'text-[#f59e0b]'
                       }`}>
                         {server.status}
                       </span>
@@ -156,24 +163,25 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
 
               {/* Recent Commands */}
               <div>
-                <p className="px-3 py-1.5 text-[10px] uppercase tracking-wider text-white/30 font-mono">Commands</p>
+                <p className="px-3 py-1.5 text-xs uppercase tracking-wider text-[#9E988E] font-mono">Commands</p>
                 {recentCommands.map((cmd, idx) => {
                   const actualIdx = filteredServers.length + idx;
                   const Icon = cmd.icon;
                   return (
                     <button
+                      type="button"
                       key={cmd.label}
                       onClick={() => navigateTo(cmd.href)}
-                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded text-left transition-colors ${
-                        actualIdx === selectedIndex ? 'bg-[rgba(232, 55, 8,0.15)]' : 'hover:bg-white/5'
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-[6px] text-left transition-colors ${
+                        actualIdx === selectedIndex ? 'bg-[#E83708]/15' : 'hover:bg-[#181A1D]'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 flex-shrink-0 ${actualIdx === selectedIndex ? 'text-[#E83708]' : 'text-white/30'}`} />
-                      <span className={`text-sm font-mono ${actualIdx === selectedIndex ? 'text-white' : 'text-white/70'}`}>
+                      <Icon className={`w-4 h-4 flex-shrink-0 ${actualIdx === selectedIndex ? 'text-[#E83708]' : 'text-[#9E988E]'}`} />
+                      <span className={`text-sm font-mono ${actualIdx === selectedIndex ? 'text-[#F4F1E9]' : 'text-[#B6B0A4]'}`}>
                         {cmd.label}
                       </span>
                       {cmd.href === pathname && (
-                        <span className="text-[10px] text-white/30 font-mono">current</span>
+                        <span className="text-xs text-[#E83708] font-mono ml-auto">current</span>
                       )}
                     </button>
                   );
@@ -182,18 +190,18 @@ export default function CommandPalette({ isOpen, onClose }: CommandPaletteProps)
 
               {/* Empty state */}
               {filteredServers.length === 0 && search && (
-                <p className="px-3 py-6 text-center text-sm text-white/30 font-mono">
-                  No servers match "{search}"
+                <p className="px-3 py-6 text-center text-sm text-[#9E988E] font-mono">
+                  No servers match &ldquo;{search}&rdquo;
                 </p>
               )}
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between px-4 py-2 border-t border-white/5 bg-[#111315]">
-              <div className="flex items-center gap-3 text-[10px] text-white/30 font-mono">
-                <span><kbd className="px-1 py-0.5 bg-white/5 rounded">↑↓</kbd> Navigate</span>
-                <span><kbd className="px-1 py-0.5 bg-white/5 rounded">↵</kbd> Select</span>
-                <span><kbd className="px-1 py-0.5 bg-white/5 rounded">esc</kbd> Close</span>
+            <div className="flex items-center justify-between px-4 py-2 border-t border-[#23262B] bg-[#181A1D]">
+              <div className="flex items-center gap-3 text-xs text-[#9E988E] font-mono">
+                <span><kbd className="px-1.5 py-0.5 bg-[#121417] border border-[#23262B] rounded-[4px]">↑↓</kbd> Navigate</span>
+                <span><kbd className="px-1.5 py-0.5 bg-[#121417] border border-[#23262B] rounded-[4px]">↵</kbd> Select</span>
+                <span><kbd className="px-1.5 py-0.5 bg-[#121417] border border-[#23262B] rounded-[4px]">esc</kbd> Close</span>
               </div>
             </div>
           </motion.div>

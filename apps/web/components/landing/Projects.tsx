@@ -3,8 +3,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowUpRight, Check, GitBranch, ScanSearch, Sparkles, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { useAuth } from '@clerk/nextjs';
 
 export type NoxesProject = {
   id: string;
@@ -19,144 +17,223 @@ export type NoxesProject = {
   architecture: string[];
 };
 
+const FALLBACK_PROJECTS: NoxesProject[] = [
+  {
+    id: 'fivem',
+    name: 'NOXES for FiveM',
+    audience: 'For FiveM server owners and developers',
+    description:
+      'An AI-assisted workspace for inspecting server resources and proposing Lua/config diffs you review and checkpoint before disk write.',
+    longDescription:
+      'NOXES for FiveM connects to your server runtime via the desktop companion agent and orchestrator, mapping fxmanifest.lua dependencies and staging scoped patches behind Git checkpoints.',
+    href: '/dashboard',
+    stage: 'Live',
+    highlights: ['Resource-aware context', 'Review diffs before apply', 'Git checkpoints'],
+    metrics: [
+      { label: 'Safety', value: 'Git checkpointed' },
+      { label: 'Workflow', value: 'Human approval' },
+      { label: 'Runtime', value: 'Node + Lua' },
+    ],
+    architecture: ['Fastify Orchestrator', 'WebSocket Agent', 'PostgreSQL Audit Log'],
+  },
+  {
+    id: 'prompt-studio',
+    name: 'Prompt Studio · Lyra',
+    audience: 'For AI builders and creators',
+    description:
+      'An AI prompt workbench that structures role, context, constraints, and output format for ChatGPT, Claude, Antigravity, Lovable, and Cursor.',
+    longDescription:
+      'Prompt Studio turns rough thoughts into clear, target-model prompts with Basic, Detailed, and Grill me interview rounds, plus downloadable Markdown documentation packages for signed-in users.',
+    href: '/prompt',
+    stage: 'Live · Free to try',
+    highlights: ['Basic, Detailed & Grill me', 'Model-aware formatting', 'Markdown ZIP export'],
+    metrics: [
+      { label: 'Guest Access', value: '5 turns / day' },
+      { label: 'History', value: 'Saved when signed in' },
+      { label: 'Output', value: 'Prompt + .md specs' },
+    ],
+    architecture: ['Next.js App Router', 'Lyra Prompt Agent', 'Clerk + PostgreSQL'],
+  },
+];
+
 export default function Projects() {
-  const { isLoaded } = useAuth();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [selectedProject, setSelectedProject] = useState<NoxesProject | null>(null);
-  const [projectsList, setProjectsList] = useState<NoxesProject[]>([]);
+  const [projectsList, setProjectsList] = useState<NoxesProject[]>(FALLBACK_PROJECTS);
 
   useEffect(() => {
     fetch('/api/projects')
       .then((response) => response.json())
-      .then((data) => setProjectsList(Array.isArray(data) ? data : []))
-      .catch(() => setProjectsList([]));
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) {
+          setProjectsList(data);
+        }
+      })
+      .catch(() => {
+        // Keep fallback live projects if fetch fails.
+      });
   }, []);
 
-  if (!isLoaded) return null;
+  useEffect(() => {
+    if (!selectedProject) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedProject(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedProject]);
 
   return (
     <section
       id="projects"
-      className="relative overflow-hidden border-t border-[#414548] bg-[#111315] py-24 md:py-32"
+      className="bg-[#0B0C0E] py-16 text-[#F4F1E9] md:py-24"
       aria-labelledby="projects-heading"
     >
-      <div className="mx-auto max-w-7xl px-6 md:px-12">
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-2xl">
-            <p className="brand-eyebrow">Studio Portfolio</p>
-            <h2 id="projects-heading" className="brand-display mt-5 text-4xl font-black uppercase tracking-tight text-[#F4F1E9] md:text-6xl">
-              One studio. Many worlds to author.
+      <div className="mx-auto max-w-7xl px-6 md:px-10">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="max-w-xl">
+            <h2
+              id="projects-heading"
+              className="text-3xl font-semibold tracking-[-0.02em] text-[#F4F1E9] md:text-4xl"
+            >
+              One studio. Many worlds.
             </h2>
           </div>
-          <p className="max-w-md text-sm leading-relaxed text-[#B6B0A4] md:text-base">
-            NOXES is an umbrella for creator-centric systems. Explore live projects below.
+          <p className="max-w-md text-sm leading-relaxed text-[#9E988E]">
+            Explore verified products currently live across the NOXES studio.
           </p>
         </div>
 
-        <div className="group/list mt-12 grid gap-6 md:grid-cols-2">
-          {projectsList.map((project) => {
-            const isHovered = hoveredId === project.id;
-            const isDimmed = hoveredId !== null && !isHovered;
-
-            return (
-              <motion.article
-                key={project.id}
-                onMouseEnter={() => setHoveredId(project.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                onClick={() => setSelectedProject(project)}
-                animate={{ opacity: isDimmed ? 0.35 : 1, scale: isHovered ? 1.02 : 1 }}
-                transition={{ duration: 0.25, ease: 'easeInOut' }}
-                className={`relative cursor-pointer overflow-hidden rounded-sm border p-7 transition-colors duration-300 md:p-9 ${
-                  isHovered
-                    ? 'border-[#E83708] bg-[#1a1c20] shadow-[0_0_30px_rgba(232,55,8,0.15)]'
-                    : 'border-[#414548] bg-[#202326]'
-                }`}
-              >
-                <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-28 h-72 w-72 rounded-full border border-[#414548]/40 bg-[#E83708]/[0.03]" />
-                <div className="relative flex items-start justify-between gap-6">
-                  <div className="flex h-12 w-12 items-center justify-center rounded-sm border border-[#414548] bg-[#181A1D]">
-                    <img src="/brand/noxes-symbol.svg" alt="" aria-hidden="true" className="h-7 w-7" />
-                  </div>
-                  <span className="rounded-sm border border-[#E83708]/30 bg-[#E83708]/10 px-2.5 py-1 font-mono text-[9px] uppercase tracking-[0.14em] text-[#E83708]">
+        <div className="mt-10 grid gap-6 md:grid-cols-2">
+          {projectsList.map((project) => (
+            <article
+              key={project.id}
+              className="flex h-full flex-col justify-between rounded-[8px] border border-[#23262B] bg-[#121417] p-6 transition-colors duration-150 hover:border-[#343942] md:p-8"
+            >
+              <div>
+                <div className="flex items-start justify-between gap-4">
+                  <img
+                    src="/brand/13_Desktop_App_Icon.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="h-8 w-8 rounded-[4px] object-contain"
+                  />
+                  <span className="rounded-[6px] border border-[#E83708]/40 bg-[#E83708]/10 px-2.5 py-1 font-mono text-xs text-[#E83708]">
                     {project.stage}
                   </span>
                 </div>
 
-                <div className="relative mt-8">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#68665F]">{project.audience}</p>
-                  <h3 className="brand-display mt-2 text-3xl font-bold uppercase tracking-tight text-[#F4F1E9] md:text-4xl">{project.name}</h3>
-                  <p className="mt-3.5 max-w-xl text-sm leading-relaxed text-[#B6B0A4] md:text-base">{project.description}</p>
-                </div>
+                <p className="mt-6 text-xs font-medium text-[#9E988E]">{project.audience}</p>
+                <h3 className="mt-1.5 text-xl font-semibold tracking-tight text-[#F4F1E9]">
+                  {project.name}
+                </h3>
+                <p className="mt-2.5 text-sm leading-relaxed text-[#9E988E]">{project.description}</p>
 
-                <ul className="relative mt-6 grid gap-2 sm:grid-cols-3">
+                <ul className="mt-5 grid gap-2.5 border-t border-[#23262B] pt-4 sm:grid-cols-3">
                   {project.highlights.map((highlight, index) => (
-                    <li key={highlight} className="flex items-start gap-2 text-xs leading-relaxed text-[#F4F1E9]/80">
-                      <span className="mt-0.5 text-[#E83708]">
-                        {index === 0 ? <ScanSearch aria-hidden="true" className="h-3.5 w-3.5" /> : index === 1 ? <Check aria-hidden="true" className="h-3.5 w-3.5" /> : <GitBranch aria-hidden="true" className="h-3.5 w-3.5" />}
+                    <li key={highlight} className="flex items-start gap-2 text-xs leading-snug text-[#EAE6DC]">
+                      <span className="mt-0.5 shrink-0 text-[#E83708]">
+                        {index === 0 ? (
+                          <ScanSearch aria-hidden="true" className="h-3.5 w-3.5" />
+                        ) : index === 1 ? (
+                          <Check aria-hidden="true" className="h-3.5 w-3.5" />
+                        ) : (
+                          <GitBranch aria-hidden="true" className="h-3.5 w-3.5" />
+                        )}
                       </span>
-                      {highlight}
+                      <span>{highlight}</span>
                     </li>
                   ))}
                 </ul>
+              </div>
 
-                <div className="relative mt-8 flex items-center justify-between border-t border-[#414548]/50 pt-5">
-                  <span className="font-mono text-xs text-[#68665F]">Click card for details &amp; telemetry</span>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs font-bold text-[#E83708]">
-                    Inspect Workspace <ArrowUpRight aria-hidden="true" className="h-4 w-4" />
-                  </span>
-                </div>
-              </motion.article>
-            );
-          })}
+              <div className="mt-6 flex flex-col gap-3 border-t border-[#23262B] pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <button
+                  type="button"
+                  onClick={() => setSelectedProject(project)}
+                  className="text-left text-xs font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]"
+                >
+                  View architecture &amp; specs
+                </button>
+                <Link
+                  href={project.href}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#E83708] hover:underline"
+                >
+                  Open {project.name} <ArrowUpRight aria-hidden="true" className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </article>
+          ))}
         </div>
       </div>
 
-      <AnimatePresence>
-        {selectedProject && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-2xl rounded-sm border border-[#414548] bg-[#181A1D] p-8 text-[#F4F1E9] shadow-2xl"
+      {selectedProject && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="project-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedProject(null);
+          }}
+        >
+          <div className="relative w-full max-w-2xl rounded-[8px] border border-[#23262B] bg-[#121417] p-6 text-[#F4F1E9] shadow-[0_2px_8px_rgba(0,0,0,0.4)] md:p-8">
+            <button
+              type="button"
+              onClick={() => setSelectedProject(null)}
+              className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-[6px] text-[#9E988E] transition-colors hover:bg-[#181A1D] hover:text-[#F4F1E9]"
+              aria-label="Close project details"
             >
-              <button onClick={() => setSelectedProject(null)} className="absolute right-6 top-6 text-[#68665F] transition-colors hover:text-[#F4F1E9]" aria-label="Close project details">
-                <X className="h-6 w-6" />
-              </button>
+              <X className="h-5 w-5" />
+            </button>
 
-              <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-widest text-[#E83708]">
-                <Sparkles className="h-4 w-4" /> {selectedProject.stage}
-              </div>
-              <h3 className="brand-display mt-3 text-3xl font-bold uppercase tracking-tight">{selectedProject.name}</h3>
-              <p className="mt-2 font-mono text-xs text-[#68665F]">{selectedProject.audience}</p>
-              <p className="mt-6 text-sm leading-relaxed text-[#B6B0A4]">{selectedProject.longDescription}</p>
+            <div className="flex items-center gap-2 font-mono text-xs text-[#E83708]">
+              <Sparkles className="h-4 w-4" />
+              <span>{selectedProject.stage}</span>
+            </div>
+            <h3 id="project-modal-title" className="mt-3 text-2xl font-semibold tracking-tight text-[#F4F1E9]">
+              {selectedProject.name}
+            </h3>
+            <p className="mt-1 text-xs text-[#9E988E]">{selectedProject.audience}</p>
+            <p className="mt-4 text-sm leading-relaxed text-[#EAE6DC]">{selectedProject.longDescription}</p>
 
-              <div className="mt-8 grid grid-cols-3 gap-4 border-y border-[#414548] py-5">
-                {selectedProject.metrics.map((metric) => (
-                  <div key={metric.label} className="rounded-sm border border-[#414548]/60 bg-[#202326] p-3">
-                    <p className="font-mono text-[10px] uppercase text-[#68665F]">{metric.label}</p>
-                    <p className="mt-1 font-mono text-sm font-bold text-[#F4F1E9]">{metric.value}</p>
-                  </div>
+            <div className="mt-6 grid gap-3 border-y border-[#23262B] py-4 sm:grid-cols-3">
+              {selectedProject.metrics.map((metric) => (
+                <div key={metric.label} className="rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3">
+                  <p className="font-mono text-xs text-[#9E988E]">{metric.label}</p>
+                  <p className="mt-1 text-sm font-semibold text-[#F4F1E9]">{metric.value}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-5">
+              <p className="text-xs font-medium text-[#F4F1E9]">Architecture Stack</p>
+              <div className="mt-2.5 flex flex-wrap gap-2">
+                {selectedProject.architecture.map((item) => (
+                  <span
+                    key={item}
+                    className="rounded-[6px] border border-[#23262B] bg-[#0B0C0E] px-2.5 py-1 font-mono text-xs text-[#9E988E]"
+                  >
+                    {item}
+                  </span>
                 ))}
               </div>
+            </div>
 
-              <div className="mt-6">
-                <p className="font-mono text-xs uppercase tracking-wider text-[#F4F1E9]">Architecture Stack</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {selectedProject.architecture.map((item) => (
-                    <span key={item} className="rounded-sm border border-[#414548] bg-[#202326] px-3 py-1 font-mono text-xs text-[#B6B0A4]">{item}</span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="mt-8 flex items-center justify-end gap-4">
-                <button onClick={() => setSelectedProject(null)} className="rounded-sm border border-[#414548] px-5 py-2.5 font-mono text-xs uppercase tracking-wider text-[#B6B0A4] hover:text-[#F4F1E9]">Close</button>
-                <Link href={selectedProject.href} className="rounded-sm bg-[#E83708] px-6 py-2.5 font-mono text-xs uppercase tracking-wider text-[#F4F1E9] hover:bg-[#d43106]">Launch Workspace</Link>
-              </div>
-            </motion.div>
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setSelectedProject(null)}
+                className="brand-button-secondary"
+              >
+                Close
+              </button>
+              <Link href={selectedProject.href} className="brand-button-primary">
+                Launch {selectedProject.name} <ArrowUpRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
-        )}
-      </AnimatePresence>
+        </div>
+      )}
     </section>
   );
 }

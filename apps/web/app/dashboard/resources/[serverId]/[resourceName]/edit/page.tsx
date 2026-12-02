@@ -156,12 +156,12 @@ export default function ResourceEditorPage() {
               <span className={`font-mono text-xs uppercase tracking-wider truncate ${isDark ? 'text-white' : 'text-gray-900'}`}>
                 {serverName || 'Loading...'}
               </span>
-              <span className={`nox-badge font-mono text-[10px] uppercase tracking-wider px-2 py-0.5 flex-shrink-0 ${isDark ? 'text-white/50 bg-white/5' : 'text-gray-500 bg-gray-100'}`}>
+              <span className={`nox-badge font-mono text-xs uppercase tracking-wider px-2 py-0.5 flex-shrink-0 ${isDark ? 'text-white/50 bg-white/5' : 'text-gray-500 bg-gray-100'}`}>
                 {resourceName}
               </span>
             </div>
             {manifestPath && (
-              <p className={`font-mono text-[10px] mt-0.5 truncate ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
+              <p className={`font-mono text-xs mt-0.5 truncate ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
                 <FolderOpen className="w-2.5 h-2.5 inline mr-1" />
                 {manifestPath}
               </p>
@@ -178,7 +178,7 @@ export default function ResourceEditorPage() {
             >
               <FolderOpen className="w-3 h-3" />
               <span>Resource</span>
-              <span className={`ml-1 text-[10px] max-w-[120px] truncate ${isDark ? 'text-white/30' : 'text-gray-400'}`}>{resourceName}</span>
+              <span className={`ml-1 text-xs max-w-[120px] truncate ${isDark ? 'text-white/30' : 'text-gray-400'}`}>{resourceName}</span>
             </button>
 
             <AnimatePresence>
@@ -222,7 +222,7 @@ export default function ResourceEditorPage() {
                             <FileText className="w-3.5 h-3.5 flex-shrink-0" />
                             <span className="truncate">{r.name}</span>
                             {r.name === resourceName && (
-                              <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded ${isDark ? 'bg-[#E83708]/20 text-[#E83708]' : 'bg-indigo-50 text-indigo-600'}`}>
+                              <span className={`ml-auto text-xs px-1.5 py-0.5 rounded ${isDark ? 'bg-[#E83708]/20 text-[#E83708]' : 'bg-indigo-50 text-indigo-600'}`}>
                                 current
                               </span>
                             )}
@@ -323,28 +323,28 @@ export default function ResourceEditorPage() {
           <div className="flex-1 flex flex-col overflow-hidden">
             {/* Editor toolbar */}
             <div className={`h-9 border-b flex items-center px-3 gap-3 flex-shrink-0 transition-colors duration-150 ${isDark ? 'border-white/5 bg-[#202326]/30' : 'border-gray-200 bg-gray-50'}`}>
-              <span className={`font-mono text-[10px] uppercase tracking-wider ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
+              <span className={`font-mono text-xs uppercase tracking-wider ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
                 {resourceName}
               </span>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
                 {lineCount} lines
               </span>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
                 {wordCount} words
               </span>
               {lastSaved && (
                 <>
-                  <span className={`font-mono text-[10px] ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
-                  <span className={`font-mono text-[10px] flex items-center gap-1 ${isDark ? 'text-[#22c55e]/50' : 'text-green-600'}`}>
+                  <span className={`font-mono text-xs ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
+                  <span className={`font-mono text-xs flex items-center gap-1 ${isDark ? 'text-[#22c55e]/50' : 'text-green-600'}`}>
                     <CheckCircle2 className="w-2.5 h-2.5" />
                     Saved {lastSaved}
                   </span>
                 </>
               )}
               <div className="flex-1" />
-              <span className={`font-mono text-[10px] flex items-center gap-1 ${isDark ? 'text-white/20' : 'text-gray-300'}`}>
+              <span className={`font-mono text-xs flex items-center gap-1 ${isDark ? 'text-white/20' : 'text-gray-300'}`}>
                 <Hash className="w-2.5 h-2.5" />
                 {originalSha256.slice(0, 8)}...
               </span>
@@ -369,11 +369,7 @@ export default function ResourceEditorPage() {
                   setSelectedRange({ start: ta.selectionStart, end: ta.selectionEnd });
                 }}
                 spellCheck={false}
-                className={`w-full h-full p-4 font-mono text-xs resize-none focus:outline-none overflow-auto transition-colors duration-150 ${
-                  isDark
-                    ? 'bg-[#111315] text-[#e2e8f0] selection:bg-[#E83708]/30 selection:text-white'
-                    : 'bg-white text-gray-800 selection:bg-indigo-100 selection:text-indigo-900'
-                }`}
+                className="w-full h-full p-4 font-mono text-xs resize-none focus:outline-none overflow-auto transition-colors duration-150 bg-[#111315] text-[#F4F1E9] selection:bg-[#E83708]/30 selection:text-[#F4F1E9]"
                 style={{
                   tabSize: 2,
                   lineHeight: '1.6',
@@ -394,7 +390,7 @@ export default function ResourceEditorPage() {
                   </div>
                 ))}
                 {lineCount > 200 && (
-                  <div className={`text-center py-1 font-mono text-[10px] ${isDark ? 'text-white/20' : 'text-gray-300'}`}>
+                  <div className={`text-center py-1 font-mono text-xs ${isDark ? 'text-white/20' : 'text-gray-300'}`}>
                     +{lineCount - 200} more
                   </div>
                 )}
@@ -408,20 +404,20 @@ export default function ResourceEditorPage() {
 
             {/* Bottom status bar */}
             <div className={`h-7 border-t flex items-center px-3 gap-4 flex-shrink-0 transition-colors duration-150 ${isDark ? 'border-white/5 bg-[#202326]/50' : 'border-gray-200 bg-white'}`}>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
                 Ln {currentLine}, Col {currentCol}
               </span>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
                 {content.length} chars
               </span>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
-              <span className={`font-mono text-[10px] ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/20' : 'text-gray-300'}`}>|</span>
+              <span className={`font-mono text-xs ${isDark ? 'text-white/30' : 'text-gray-400'}`}>
                 UTF-8
               </span>
               <div className="flex-1" />
               {modifiedAt && (
-                <span className={`font-mono text-[10px] flex items-center gap-1 ${isDark ? 'text-white/20' : 'text-gray-300'}`}>
+                <span className={`font-mono text-xs flex items-center gap-1 ${isDark ? 'text-white/20' : 'text-gray-300'}`}>
                   <Clock className="w-2.5 h-2.5" />
                   Modified {new Date(modifiedAt).toLocaleString()}
                 </span>

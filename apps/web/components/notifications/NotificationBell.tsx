@@ -64,26 +64,29 @@ export function NotificationBell() {
   return (
     <div className="relative" data-notification-dropdown>
       <button
+        type="button"
+        aria-label="Notifications"
         onClick={toggleDropdown}
-        className="relative flex items-center gap-2 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.05)] transition-colors duration-100"
+        className="relative flex items-center gap-2 px-3 py-2 font-mono text-xs uppercase tracking-wider text-[#B6B0A4] hover:text-[#F4F1E9] hover:bg-[#202326] rounded-[6px] transition-colors duration-100"
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#ef4444] text-white text-[9px] font-mono flex items-center justify-center rounded-full">
+          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-[#E83708] text-[#0B0C0E] font-bold text-xs leading-none font-mono flex items-center justify-center rounded-full">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {isDropdownOpen && (
-        <div className="absolute right-0 top-full mt-2 w-80 bg-[#202326] border border-[rgba(255,255,255,0.1)] rounded-lg shadow-2xl z-50 max-h-96 overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 w-80 bg-[#121417] border border-[#23262B] rounded-[8px] shadow-[0_12px_32px_rgba(0,0,0,0.45)] z-50 max-h-96 overflow-hidden">
           {/* Header */}
-          <div className="flex items-center justify-between p-3 border-b border-[rgba(255,255,255,0.06)]">
-            <span className="font-mono text-xs uppercase tracking-wider text-white">Notifications</span>
+          <div className="flex items-center justify-between p-3 border-b border-[#23262B]">
+            <span className="font-mono text-xs uppercase tracking-wider text-[#F4F1E9]">Notifications</span>
             {notifications.length > 0 && (
               <button
+                type="button"
                 onClick={clearAll}
-                className="text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                className="text-xs text-[#9E988E] hover:text-[#F4F1E9] transition-colors"
               >
                 Clear all
               </button>
@@ -94,15 +97,15 @@ export function NotificationBell() {
           <div className="overflow-y-auto max-h-72">
             {notifications.length === 0 ? (
               <div className="p-6 text-center">
-                <Bell className="w-6 h-6 text-[rgba(255,255,255,0.2)] mx-auto mb-2" />
-                <p className="font-sans text-xs text-[rgba(255,255,255,0.3)]">No notifications</p>
+                <Bell className="w-6 h-6 text-[#9E988E] mx-auto mb-2" />
+                <p className="font-sans text-xs text-[#9E988E]">No notifications</p>
               </div>
             ) : (
               notifications.map((notification) => (
                 <div
                   key={notification.id}
-                  className={`p-3 border-b border-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.02)] transition-colors ${
-                    !notification.read ? 'bg-[rgba(232, 55, 8,0.05)]' : ''
+                  className={`p-3 border-b border-[#23262B] hover:bg-[#181A1D] transition-colors ${
+                    !notification.read ? 'bg-[#E83708]/10' : ''
                   }`}
                   onClick={() => markAsRead(notification.id)}
                 >
@@ -111,20 +114,22 @@ export function NotificationBell() {
                       {getIcon(notification.type)}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="font-mono text-xs text-white truncate">{notification.title}</p>
-                      <p className="font-sans text-[11px] text-[rgba(255,255,255,0.5)] mt-0.5 line-clamp-2">
+                      <p className="font-mono text-xs text-[#F4F1E9] truncate">{notification.title}</p>
+                      <p className="font-sans text-xs text-[#B6B0A4] mt-0.5 line-clamp-2">
                         {notification.message}
                       </p>
-                      <p className="font-mono text-[10px] text-[rgba(255,255,255,0.3)] mt-1">
+                      <p className="font-mono text-xs text-[#9E988E] mt-1">
                         {formatTime(notification.timestamp)}
                       </p>
                     </div>
                     <button
+                      type="button"
+                      aria-label="Dismiss notification"
                       onClick={(e) => {
                         e.stopPropagation();
                         dismissNotification(notification.id);
                       }}
-                      className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors"
+                      className="text-[#9E988E] hover:text-[#F4F1E9] transition-colors"
                     >
                       <XCircle className="w-3.5 h-3.5" />
                     </button>
@@ -133,7 +138,7 @@ export function NotificationBell() {
                     <a
                       href={notification.action.href}
                       onClick={(e) => e.stopPropagation()}
-                      className="block mt-2 text-[11px] font-mono text-[#E83708] hover:text-[#7c8aff] transition-colors"
+                      className="block mt-2 text-xs font-mono text-[#E83708] hover:text-[#F4F1E9] transition-colors"
                     >
                       {notification.action.label} →
                     </a>

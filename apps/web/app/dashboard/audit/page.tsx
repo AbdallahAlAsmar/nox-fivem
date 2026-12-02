@@ -127,7 +127,7 @@ export default function AuditLogPage() {
               <div key={action} className="bg-[#202326] border border-[rgba(255,255,255,0.08)] p-4">
                 <div className="flex items-center gap-2 mb-1">
                   <Icon className={`w-4 h-4 ${ACTION_COLORS[action]}`} />
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
+                  <span className="font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
                     {ACTION_LABELS[action]}
                   </span>
                 </div>
@@ -183,7 +183,7 @@ export default function AuditLogPage() {
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-sm text-white">{label}</span>
                         {log.server && (
-                          <span className="font-mono text-[10px] text-white/30 bg-white/5 px-2 py-0.5 rounded">
+                          <span className="font-mono text-xs text-white/30 bg-white/5 px-2 py-0.5 rounded">
                             {log.server.name}
                           </span>
                         )}

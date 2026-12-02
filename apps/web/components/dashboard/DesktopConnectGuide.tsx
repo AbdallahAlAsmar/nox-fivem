@@ -118,7 +118,7 @@ export function DesktopConnectGuide({ serverName }: DesktopConnectGuideProps) {
                 }}
               >
                 <span
-                  className="font-mono text-[10px] font-medium"
+                  className="font-mono text-xs font-medium"
                   style={{ color: step.accent }}
                 >
                   {step.n}

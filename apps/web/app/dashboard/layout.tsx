@@ -51,9 +51,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-[#111315] text-[#F4F1E9]">
+    <div className="flex h-[100dvh] overflow-hidden bg-[#0B0C0E] text-[#F4F1E9]">
       <SidebarNav />
-      <main className="flex-1 flex flex-col overflow-hidden ml-[72px] transition-all duration-300">
+      <main className="flex-1 flex flex-col overflow-hidden min-w-0 pt-14 lg:pt-0">
         {children}
       </main>
       <OnboardingTour />

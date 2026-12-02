@@ -54,11 +54,11 @@ export default function NewServerPage() {
             {result.connect && (
               <div className="bg-[#202326] border border-white/10 p-4 space-y-2">
                 <div className="flex justify-between">
-                  <span className="font-mono text-[10px] uppercase text-white/40">Server ID</span>
+                  <span className="font-mono text-xs uppercase text-white/40">Server ID</span>
                   <span className="font-mono text-xs text-white/60">{result.connect.serverId}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="font-mono text-[10px] uppercase text-white/40">Device ID</span>
+                  <span className="font-mono text-xs uppercase text-white/40">Device ID</span>
                   <span className="font-mono text-xs text-white/60">{result.connect.agentDeviceId}</span>
                 </div>
               </div>
@@ -84,7 +84,7 @@ export default function NewServerPage() {
 
             <form onSubmit={handleSubmit} className="bg-[#202326] border border-[rgba(255,255,255,0.08)] p-5 space-y-4">
               <div>
-                <label className="block font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.5)] mb-2">
+                <label className="block font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.5)] mb-2">
                   Server Name
                 </label>
                 <input

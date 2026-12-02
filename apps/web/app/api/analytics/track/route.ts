@@ -49,7 +49,12 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid payload size' }, { status: 400 });
     }
 
-    const parsed = JSON.parse(rawBody) as IncomingEvent | { events?: IncomingEvent[] };
+    let parsed: IncomingEvent | { events?: IncomingEvent[] };
+    try {
+      parsed = JSON.parse(rawBody) as IncomingEvent | { events?: IncomingEvent[] };
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 });
+    }
     const rawEvents = Array.isArray((parsed as { events?: IncomingEvent[] }).events)
       ? (parsed as { events: IncomingEvent[] }).events.slice(0, MAX_BATCH)
       : [parsed as IncomingEvent];
@@ -90,7 +95,8 @@ export async function POST(request: NextRequest) {
 
     await prisma.analyticsEvent.createMany({ data: rows });
     return NextResponse.json({ ok: true, count: rows.length });
-  } catch {
-    return NextResponse.json({ ok: false }, { status: 400 });
+  } catch (error) {
+    console.error('Analytics track error:', error);
+    return NextResponse.json({ ok: false, error: 'Failed to record analytics' }, { status: 500 });
   }
 }

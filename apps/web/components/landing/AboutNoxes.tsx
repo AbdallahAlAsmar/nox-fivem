@@ -12,8 +12,7 @@ export default function AboutNoxes() {
     <section id="about" className="border-t border-[#414548] bg-[#111315] py-24 md:py-32" aria-labelledby="about-heading">
       <div className="mx-auto grid max-w-7xl gap-14 px-6 md:px-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-20">
         <div>
-          <p className="brand-eyebrow">Studio Belief</p>
-          <h2 id="about-heading" className="brand-display mt-5 text-4xl font-black uppercase tracking-tight text-[#F4F1E9] md:text-6xl">
+          <h2 id="about-heading" className="brand-display text-4xl font-black uppercase tracking-tight text-[#F4F1E9] md:text-6xl">
             A software studio for people who shape digital worlds.
           </h2>
           <p className="mt-6 max-w-lg text-base leading-relaxed text-[#B6B0A4] md:text-lg">
@@ -27,7 +26,7 @@ export default function AboutNoxes() {
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-[#E83708]/15 text-[#E83708]">
                 <Icon aria-hidden="true" className="h-5 w-5" strokeWidth={1.8} />
               </div>
-              <p className="mt-6 font-mono text-[10px] tracking-[0.16em] text-[#68665F]">0{index + 1}</p>
+              <p className="mt-6 font-mono text-xs tracking-[0.16em] text-[#9E988E]">0{index + 1}</p>
               <h3 className="mt-2 text-base font-semibold text-[#F4F1E9]">{title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#B6B0A4]">{body}</p>
             </article>

@@ -84,7 +84,7 @@ export function PairingSetupView({
       <div className="border border-[rgba(232, 55, 8,0.3)] bg-[rgba(232, 55, 8,0.06)] p-4">
         <div className="flex items-center gap-2.5 mb-3">
           <div className="w-6 h-6 rounded-full bg-[rgba(232, 55, 8,0.06)] border border-[rgba(232, 55, 8,0.3)] flex items-center justify-center">
-            <span className="font-mono text-[10px] font-medium text-[#E83708]">1</span>
+            <span className="font-mono text-xs font-medium text-[#E83708]">1</span>
           </div>
           <Download className="w-3.5 h-3.5 text-[#E83708]" />
           <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-white">
@@ -126,7 +126,7 @@ export function PairingSetupView({
       <div className="border border-[rgba(245,158,11,0.3)] bg-[rgba(245,158,11,0.06)] p-4">
         <div className="flex items-center gap-2.5 mb-3">
           <div className="w-6 h-6 rounded-full bg-[rgba(245,158,11,0.06)] border border-[rgba(245,158,11,0.3)] flex items-center justify-center">
-            <span className="font-mono text-[10px] font-medium text-[#f59e0b]">2</span>
+            <span className="font-mono text-xs font-medium text-[#f59e0b]">2</span>
           </div>
           <Rocket className="w-3.5 h-3.5 text-[#f59e0b]" />
           <h3 className="font-mono text-xs uppercase tracking-[0.12em] text-white">
@@ -163,7 +163,7 @@ export function PairingSetupView({
         <div className="pt-1">
           <button
             onClick={onRegenerate}
-            className="w-full font-mono text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] py-2 transition-colors duration-100"
+            className="w-full font-mono text-xs uppercase tracking-wider text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] py-2 transition-colors duration-100"
           >
             Expired? Refresh pairing code
           </button>

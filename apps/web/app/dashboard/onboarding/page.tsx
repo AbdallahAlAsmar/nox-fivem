@@ -178,7 +178,7 @@ export default function OnboardingPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="font-mono text-xs text-white">{label}</div>
-                  <div className="font-sans text-[10px] text-white/35 mt-0.5">{desc}</div>
+                  <div className="font-sans text-xs text-white/35 mt-0.5">{desc}</div>
                 </div>
               </motion.div>
             ))}
@@ -224,7 +224,7 @@ export default function OnboardingPage() {
               { label: 'Server', value: data.hasServer ? 'Connected' : 'Will connect later' },
             ].map(({ label, value }) => (
               <div key={label} className="flex items-center justify-between px-4 py-2.5 bg-[#202326] border border-[rgba(255,255,255,0.06)]">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-white/35">{label}</span>
+                <span className="font-mono text-xs uppercase tracking-wider text-white/35">{label}</span>
                 <span className="font-mono text-xs text-white">{value}</span>
               </div>
             ))}
@@ -338,7 +338,7 @@ export default function OnboardingPage() {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="font-mono text-sm text-white">{fw.name}</div>
-                  <div className="font-sans text-[10px] text-white/35 mt-0.5">{fw.desc}</div>
+                  <div className="font-sans text-xs text-white/35 mt-0.5">{fw.desc}</div>
                 </div>
                 {data.framework === fw.id && (
                   <CheckCircle2 className="w-4 h-4 text-[#E83708] flex-shrink-0" />
@@ -361,7 +361,7 @@ export default function OnboardingPage() {
                 <Server className={`w-4 h-4 ${data.hasServer ? 'text-[#22c55e]' : 'text-white/35'}`} />
                 <div className="text-left">
                   <div className="font-mono text-xs text-white">I already have a server</div>
-                  <div className="font-sans text-[10px] text-white/30 mt-0.5">Connect it now or later</div>
+                  <div className="font-sans text-xs text-white/30 mt-0.5">Connect it now or later</div>
                 </div>
               </div>
               <div className={`w-9 h-5 rounded-full transition-colors ${data.hasServer ? 'bg-[#22c55e]' : 'bg-white/15'}`}>

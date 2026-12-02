@@ -155,7 +155,7 @@ export function ChangeApprovalModal({ change, onApprove, onDeny, onClose }: Chan
               {new Date(change.createdAt).toLocaleString()}
             </span>
             {change.gitCheckpointSha && (
-              <span className="font-mono text-[10px] text-white/20">
+              <span className="font-mono text-xs text-white/20">
                 checkpoint: {change.gitCheckpointSha.slice(0, 7)}
               </span>
             )}

@@ -112,12 +112,12 @@ export default function TerminalDemo() {
         <span className="h-2 w-2 rounded-sm bg-[#414548]" />
         <span className="h-2 w-2 rounded-sm bg-[#414548]" />
         <span className="h-2 w-2 rounded-sm bg-[#E83708]" />
-        <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.2em] text-[#68665F]">
+        <span className="ml-2 font-mono text-xs uppercase tracking-[0.2em] text-[#68665F]">
           NOXES · Pipeline Verification
         </span>
       </div>
 
-      <div className="min-h-[380px] p-5 font-mono text-xs md:text-[13px] leading-[1.9] bg-[#181A1D]">
+      <div className="min-h-[380px] p-5 font-mono text-xs md:text-sm leading-[1.9] bg-[#181A1D]">
         {lines.map((line, idx) => (
           <div key={idx} className={`${KIND_STYLE[line.kind]} whitespace-pre-wrap break-all`}>
             {line.text}
