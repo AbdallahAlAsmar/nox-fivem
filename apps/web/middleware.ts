@@ -4,6 +4,7 @@ import type { NextFetchEvent, NextRequest } from 'next/server';
 
 const isPublicRoute = createRouteMatcher([
   '/',
+  '/help(.*)',
   '/projects(.*)',
   '/prompt(.*)',
   '/ai-studio(.*)',

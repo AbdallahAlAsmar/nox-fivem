@@ -1264,7 +1264,7 @@ export async function registerRoutes(fastify: FastifyInstance) {
         throw new Error('Agent did not return a checkpoint sha; refusing to apply');
       }
 
-      await agentGateway.sendCommand(
+      const applied = await agentGateway.sendCommand(
         change.serverId,
         'fs.applyPatch',
         {
@@ -1274,12 +1274,43 @@ export async function registerRoutes(fastify: FastifyInstance) {
         60000
       );
 
+      if (!applied?.allSucceeded) {
+        const writtenPaths = new Set(
+          Array.isArray(applied?.appliedFiles)
+            ? applied.appliedFiles.filter((file: any) => file?.success).map((file: any) => file.path)
+            : []
+        );
+        if (writtenPaths.size > 0) {
+          await agentGateway.sendCommand(
+            change.serverId,
+            'git.rollback',
+            {
+              sha: checkpointSha,
+              files: files
+                .filter((file) => writtenPaths.has(file.path))
+                .map((file) => ({
+                  path: file.path,
+                  sha256: crypto.createHash('sha256').update(file.newContent).digest('hex'),
+                })),
+            },
+            60000
+          );
+        }
+        throw new Error('A file could not be applied. Successful writes were restored to the checkpoint.');
+      }
+
+      const restoreFiles = files.map((file) => ({
+        path: file.path,
+        sha256: crypto.createHash('sha256').update(file.newContent).digest('hex'),
+      }));
+
       await prisma.change.update({
         where: { id: change.id },
         data: {
           status: 'applied',
           appliedAt: new Date(),
-          applyResult: { checkpointSha },
+          gitCheckpointSha: checkpointSha,
+          applyResult: { checkpointSha, restoreFiles },
         },
       });
 
@@ -1344,6 +1375,109 @@ export async function registerRoutes(fastify: FastifyInstance) {
       changeId: change.id,
       message: 'Change applied successfully',
     };
+  });
+
+  fastify.post('/api/changes/:changeId/rollback', async (request, reply) => {
+    const user = requireAuth(request, reply);
+    const params = z.object({ changeId: z.string() }).parse(request.params);
+    const change = await assertChangeAccess(request, reply, params.changeId);
+    if (!change) return;
+
+    if (change.status !== 'applied') {
+      return reply.status(400).send({ error: `Change is ${change.status} and cannot be restored` });
+    }
+
+    const applyResult = change.applyResult && typeof change.applyResult === 'object'
+      ? change.applyResult as { checkpointSha?: unknown; restoreFiles?: unknown }
+      : {};
+    const checkpointSha = change.gitCheckpointSha ||
+      (typeof applyResult.checkpointSha === 'string' ? applyResult.checkpointSha : null);
+    const restoreFiles = Array.isArray(applyResult.restoreFiles) ? applyResult.restoreFiles : [];
+    if (!checkpointSha || restoreFiles.length === 0) {
+      return reply.status(409).send({ error: 'This change has no safe restore data and cannot be restored.' });
+    }
+
+    const safeFiles: Array<{ path: string; sha256: string }> = [];
+    for (const file of restoreFiles) {
+      if (
+        !file || typeof file !== 'object' ||
+        typeof (file as any).path !== 'string' || typeof (file as any).sha256 !== 'string'
+      ) {
+        return reply.status(409).send({ error: 'Restore data is incomplete for this change.' });
+      }
+      const safePath = sanitizeRelativePath((file as any).path);
+      if (!safePath) return reply.status(400).send({ error: 'Unsafe path in restore data.' });
+      safeFiles.push({ path: safePath, sha256: (file as any).sha256 });
+    }
+
+    const agentGateway = (fastify as any).agentGateway as AgentGateway | undefined;
+    if (!agentGateway || !agentGateway.isConnected(change.serverId)) {
+      return reply.status(400).send({ error: 'Connect the server agent before restoring this change.' });
+    }
+
+    const claimed = await prisma.change.updateMany({
+      where: { id: change.id, status: 'applied' },
+      data: { status: 'rolling_back' },
+    });
+    if (claimed.count !== 1) {
+      return reply.status(409).send({ error: 'This change is already being restored or has changed state.' });
+    }
+
+    try {
+      const result = await agentGateway.sendCommand(
+        change.serverId,
+        'git.rollback',
+        { sha: checkpointSha, files: safeFiles },
+        60000
+      );
+      if (!result?.success) {
+        const message = result?.error || 'The agent did not confirm the restore.';
+        if (result?.retryable) {
+          await prisma.change.update({
+            where: { id: change.id },
+            data: { status: 'applied', rollbackResult: { checkpointSha, error: message } },
+          });
+          return reply.status(409).send({ error: message });
+        }
+        throw new Error(message);
+      }
+
+      const filesRestored = result.rolledBackFiles ?? safeFiles.map((file) => file.path);
+      await prisma.change.update({
+        where: { id: change.id },
+        data: {
+          status: 'rolled_back',
+          rolledBackAt: new Date(),
+          rollbackResult: { checkpointSha, files: filesRestored },
+        },
+      });
+      await prisma.auditLog.create({
+        data: {
+          orgId: user.orgId,
+          serverId: change.serverId,
+          userId: user.userId,
+          action: 'change.rolled_back',
+          metadata: { changeId: change.id, checkpointSha, files: filesRestored },
+        },
+      });
+      return { status: 'rolled_back', changeId: change.id, files: filesRestored };
+    } catch (error: any) {
+      const message = error?.message || 'Restore failed. Inspect the server files before retrying.';
+      await prisma.change.update({
+        where: { id: change.id },
+        data: { status: 'rollback_failed', rollbackResult: { checkpointSha, error: message } },
+      });
+      await prisma.auditLog.create({
+        data: {
+          orgId: user.orgId,
+          serverId: change.serverId,
+          userId: user.userId,
+          action: 'change.rollback_failed',
+          metadata: { changeId: change.id, checkpointSha, error: message },
+        },
+      });
+      return reply.status(409).send({ error: message });
+    }
   });
 
   // ============================================

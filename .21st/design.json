@@ -1,0 +1,26 @@
+{
+  "product": "NOXES for FiveM",
+  "renderer": "native Rust / Iced",
+  "palette": {
+    "deepInk": "#111315",
+    "carbon": "#202326",
+    "vermilion": "#E83708",
+    "chalk": "#F4F1E9",
+    "graphiteLine": "#414548"
+  },
+  "typography": {
+    "interface": "Inter",
+    "display": "Barlow Condensed Bold"
+  },
+  "motion": {
+    "terrainOrbit": "slow continuous orbit, follows Windows animation preference",
+    "folderScan": "subtle progress pulse, follows Windows animation preference"
+  },
+  "layout": ["compact top bar", "left navigation", "central terrain workspace", "contextual systems rail"],
+  "principles": [
+    "Use real local server facts only",
+    "Keep unavailable agent features explicitly offline",
+    "Use NOXES brand artwork as restrained framing",
+    "Avoid generic dashboard metrics, gradients, and oversized cards"
+  ]
+}

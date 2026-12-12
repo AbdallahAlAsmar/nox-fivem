@@ -1,0 +1,65 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Barlow Condensed";
+      src: url("assets/fonts/barlow-condensed-900.woff2") format("woff2");
+      font-weight: 900;
+      font-style: normal;
+      font-display: block;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #0b0c0e;
+    }
+    #outro-lockup {
+      position: absolute;
+      left: 160px;
+      right: 160px;
+      top: 390px;
+      text-align: center;
+    }
+    #outro-name-inner {
+      color: #f4f1e9;
+      font-family: "Barlow Condensed", sans-serif;
+      font-weight: 900;
+      font-size: 132px;
+      line-height: 0.85;
+      letter-spacing: 0.06em;
+      opacity: 0;
+    }
+    #outro-dot {
+      display: inline-block;
+      width: 18px;
+      height: 18px;
+      margin-left: 10px;
+      background: #e83708;
+      border-radius: 2px;
+      vertical-align: 28px;
+    }
+    #outro-line-inner {
+      margin-top: 28px;
+      color: #e4dfd4;
+      font-family: Inter, sans-serif;
+      font-size: 32px;
+      font-weight: 400;
+      opacity: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="outro" data-width="1920" data-height="1080">
+    <div id="outro-lockup">
+      <div id="outro-name" class="clip" data-start="0.2" data-duration="3.4" data-track-index="1">
+        <div id="outro-name-inner">NOXES<span id="outro-dot"></span></div>
+      </div>
+      <div id="outro-line" class="clip" data-start="0.85" data-duration="2.75" data-track-index="2">
+        <p id="outro-line-inner">Nothing ships until you approve it.</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#outro-name-inner", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.4, ease: "power4.out" }, 0.28);
+    tl.fromTo("#outro-line-inner", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 0.95);
+    window.__timelines["outro"] = tl;
+  </script>
+</template>

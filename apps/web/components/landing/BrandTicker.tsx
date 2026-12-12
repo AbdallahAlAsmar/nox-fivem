@@ -3,9 +3,9 @@
 import { useEffect, useRef } from 'react';
 
 const PHRASES = [
-  'WORLDS IN MOTION',
-  'COMPLEXITY MOVES · CLARITY IS AUTHORED',
-  'BUILT FOR CREATORS. NOT CONSUMERS.',
+  'PROMPTS',
+  'FIVEM',
+  'YOUR CALL',
 ];
 
 /**

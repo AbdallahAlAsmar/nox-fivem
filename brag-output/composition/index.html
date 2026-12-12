@@ -1,0 +1,63 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"color-ground","type":"color","label":"Background","default":"#0B0C0E"},
+    {"id":"color-ink","type":"color","label":"Text","default":"#F4F1E9"},
+    {"id":"color-accent","type":"color","label":"Accent","default":"#E83708"},
+    {"id":"font-display","type":"string","label":"Display font","default":"Barlow Condensed"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      :root {
+        --color-ground: #0b0c0e;
+        --color-ink: #f4f1e9;
+        --color-accent: #e83708;
+        --font-display: "Barlow Condensed", sans-serif;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--color-ground);
+      }
+      #root { position: relative; width: 1920px; height: 1080px; background: var(--color-ground); }
+      audio.clip { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="22.5"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="hook" data-composition-id="hook" data-composition-src="compositions/hook.html" data-start="0" data-duration="5.2" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="prompt" data-composition-id="prompt" data-composition-src="compositions/prompt.html" data-start="5.2" data-duration="7" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="diff" data-composition-id="diff" data-composition-src="compositions/diff.html" data-start="12.2" data-duration="6.6" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+      <div id="outro" data-composition-id="outro" data-composition-src="compositions/outro.html" data-start="18.8" data-duration="3.7" data-track-index="0" data-track-kind="graphics" data-width="1920" data-height="1080"></div>
+
+      <audio id="bed" class="clip" data-start="0" data-duration="22.5" data-track-index="1" data-volume="0.32" data-fade-in="0.5" data-fade-out="1.6" src="assets/music/happy-beats-business-moves-vol-11-by-ende-dot-app.mp3"></audio>
+      <audio id="sfx-hook" class="clip" data-start="1.6" data-duration="0.12" data-track-index="2" data-volume="0.42" src="assets/sfx/impact/impactSoft_medium_000.ogg"></audio>
+      <audio id="sfx-card" class="clip" data-start="5.8" data-duration="0.12" data-track-index="2" data-volume="0.36" src="assets/sfx/impact/impactSoft_medium_000.ogg"></audio>
+      <audio id="sfx-prompt" class="clip" data-start="8.6" data-duration="0.05" data-track-index="2" data-volume="0.26" src="assets/sfx/interface/click_003.ogg"></audio>
+      <audio id="sfx-d1" class="clip" data-start="13.55" data-duration="0.05" data-track-index="2" data-volume="0.24" src="assets/sfx/interface/click_005.ogg"></audio>
+      <audio id="sfx-d2" class="clip" data-start="14.45" data-duration="0.05" data-track-index="2" data-volume="0.24" src="assets/sfx/interface/click_003.ogg"></audio>
+      <audio id="sfx-d3" class="clip" data-start="15.35" data-duration="0.05" data-track-index="2" data-volume="0.24" src="assets/sfx/interface/click_005.ogg"></audio>
+      <audio id="sfx-chip" class="clip" data-start="16.5" data-duration="0.05" data-track-index="2" data-volume="0.3" src="assets/sfx/interface/click_003.ogg"></audio>
+      <audio id="sfx-logo" class="clip" data-start="19.1" data-duration="0.12" data-track-index="2" data-volume="0.4" src="assets/sfx/impact/impactSoft_medium_000.ogg"></audio>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

@@ -11,9 +11,9 @@ const FIVEM_HIGHLIGHTS = [
 ];
 
 const PROMPT_HIGHLIGHTS = [
-  'Basic, Detailed, or Grill me prompt depth',
-  'Tailored for ChatGPT, Claude, Antigravity, Lovable & Cursor',
-  'Exportable project specs as Markdown ZIP',
+  'Choose Basic, Detailed, or Grill me',
+  'Format for ChatGPT, Claude, Cursor, and more',
+  'Export specs as Markdown',
 ];
 
 export default function ProjectsMotion() {
@@ -22,7 +22,7 @@ export default function ProjectsMotion() {
 
   return (
     <section
-      id="projects"
+      id="products"
       className="bg-[#0B0C0E] py-16 text-[#F4F1E9] md:py-24"
       aria-labelledby="projects-heading"
     >
@@ -32,29 +32,29 @@ export default function ProjectsMotion() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.2 }}
           transition={{ duration: 0.35, ease }}
-          className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
+          className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-end md:justify-between"
         >
           <div className="max-w-xl">
             <h2
-              id="projects-heading"
+              id="products-heading"
               className="text-3xl font-semibold tracking-[-0.02em] text-[#F4F1E9] md:text-4xl"
             >
-              One studio. Many worlds.
+              Choose your starting point.
             </h2>
           </div>
           <p className="max-w-md text-sm leading-relaxed text-[#9E988E]">
-            NOXES ships focused software for people who build systems. Every tool is live, verifiable, and built around human control.
+              A prompt builder and a FiveM server workspace.
           </p>
         </motion.div>
 
-        <div className="mt-10 grid gap-6 lg:grid-cols-2">
+        <div className="mt-8 grid gap-4 sm:mt-10 sm:gap-6 lg:grid-cols-2">
           {/* Card 1: NOXES for FiveM */}
           <motion.article
             initial={reduceMotion ? false : { opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={{ duration: 0.38, delay: 0, ease }}
-            className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[8px] border border-[#23262B] bg-[#121417] p-6 transition-colors duration-150 hover:border-[#414548] md:p-8"
+            className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[8px] border border-[#23262B] bg-[#121417] p-4 transition-colors duration-150 hover:border-[#414548] sm:p-6 md:p-8"
           >
             <span
               aria-hidden="true"
@@ -64,18 +64,18 @@ export default function ProjectsMotion() {
               <div className="flex items-center justify-between gap-4">
                 <img src="/brand/13_Desktop_App_Icon.png" alt="" aria-hidden="true" width={32} height={32} className="h-8 w-8 rounded-[4px] object-contain" />
                 <span className="rounded-[6px] border border-[#E83708]/40 bg-[#E83708]/10 px-2.5 py-1 font-mono text-xs text-[#E83708]">
-                  Flagship · FiveM
+                  FiveM · Server workspace
                 </span>
               </div>
 
-              <h3 className="mt-6 text-xl font-semibold tracking-tight text-[#F4F1E9]">
+              <h3 className="mt-4 text-xl font-semibold tracking-tight text-[#F4F1E9] sm:mt-6">
                 NOXES for FiveM
               </h3>
-              <p className="mt-2.5 text-sm leading-relaxed text-[#9E988E]">
-                An AI-assisted server workspace that reads your resources, proposes exact diffs, and creates Git checkpoints before anything touches disk.
+              <p className="mt-2 text-sm leading-relaxed text-[#9E988E] sm:mt-2.5">
+                Scan resources and review file changes before they reach your server.
               </p>
 
-              <ul className="mt-5 grid gap-2.5 border-t border-[#23262B] pt-4 sm:grid-cols-3">
+              <ul className="mt-4 grid gap-2 border-t border-[#23262B] pt-3 sm:mt-5 sm:gap-2.5 sm:pt-4 sm:grid-cols-3">
                 {FIVEM_HIGHLIGHTS.map(({ icon: Icon, label }) => (
                   <li key={label} className="flex items-start gap-2 text-xs leading-snug text-[#B6B0A4]">
                     <Icon aria-hidden="true" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#E83708]" />
@@ -84,7 +84,7 @@ export default function ProjectsMotion() {
                 ))}
               </ul>
 
-              <div className="mt-5 rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3.5 font-mono text-xs transition-colors duration-150 group-hover:border-[#414548]">
+              <div className="mt-4 hidden rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3 font-mono text-xs transition-colors duration-150 group-hover:border-[#414548] sm:mt-5 sm:block sm:p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#23262B] pb-2 text-xs text-[#9E988E]">
                   <span className="flex min-w-0 items-center gap-1.5 text-[#9E988E]">
                     <FileCode2 size={13} className="shrink-0 text-[#E83708]" />
@@ -105,7 +105,7 @@ export default function ProjectsMotion() {
                 data-track="projects.fivem_cta"
                 className="group/btn brand-button-primary"
               >
-                Open FiveM workspace{' '}
+                Create a FiveM workspace{' '}
                 <ArrowUpRight
                   aria-hidden="true"
                   className="h-4 w-4 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 motion-reduce:transform-none"
@@ -113,7 +113,7 @@ export default function ProjectsMotion() {
               </Link>
               <Link
                 href="/projects"
-                className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]"
+                className="hidden min-h-11 items-center text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9] sm:inline-flex"
               >
                 View details
               </Link>
@@ -122,11 +122,11 @@ export default function ProjectsMotion() {
 
           {/* Card 2: Prompt Studio */}
           <motion.article
-            initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+            initial={false}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={{ duration: 0.38, delay: reduceMotion ? 0 : 0.08, ease }}
-            className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[8px] border border-[#23262B] bg-[#121417] p-6 transition-colors duration-150 hover:border-[#414548] md:p-8"
+            className="group relative flex h-full flex-col justify-between overflow-hidden rounded-[8px] border border-[#23262B] bg-[#121417] p-4 transition-colors duration-150 hover:border-[#414548] sm:p-6 md:p-8"
           >
             <span
               aria-hidden="true"
@@ -136,18 +136,18 @@ export default function ProjectsMotion() {
               <div className="flex items-center justify-between gap-4">
                 <Sparkles size={20} className="text-[#E83708]" />
                 <span className="rounded-[6px] border border-[#23262B] bg-[#181A1D] px-2.5 py-1 font-mono text-xs text-[#F4F1E9]">
-                  Live · Free to try
+                  AI · Prompt Studio
                 </span>
               </div>
 
-              <h3 className="mt-6 text-xl font-semibold tracking-tight text-[#F4F1E9]">
-                Prompt Studio · Lyra
+              <h3 className="mt-4 text-xl font-semibold tracking-tight text-[#F4F1E9] sm:mt-6">
+                Prompt Studio with Lyra
               </h3>
-              <p className="mt-2.5 text-sm leading-relaxed text-[#9E988E]">
-                Turn rough thoughts into clear, structured prompts tailored to your target model — with one-click refinements and downloadable project files.
+              <p className="mt-2 text-sm leading-relaxed text-[#9E988E] sm:mt-2.5">
+                Lyra guides you from a rough idea to a structured prompt for your target model, then helps you refine it or export project notes.
               </p>
 
-              <ul className="mt-5 space-y-2 border-t border-[#23262B] pt-4">
+              <ul className="mt-4 space-y-2 border-t border-[#23262B] pt-3 sm:mt-5 sm:pt-4">
                 {PROMPT_HIGHLIGHTS.map((item) => (
                   <li key={item} className="flex items-center gap-2 text-xs text-[#B6B0A4]">
                     <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#E83708]" />
@@ -156,7 +156,7 @@ export default function ProjectsMotion() {
                 ))}
               </ul>
 
-              <div className="mt-5 rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3.5 transition-colors duration-150 group-hover:border-[#414548]">
+              <div className="mt-4 hidden rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3 transition-colors duration-150 group-hover:border-[#414548] sm:mt-5 sm:block sm:p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#9E988E]">
                   <span className="flex items-center gap-1.5 text-[#9E988E]">
                     <Layers size={13} className="text-[#E83708]" /> Target references
@@ -186,7 +186,7 @@ export default function ProjectsMotion() {
                 data-track="projects.prompt_studio_cta"
                 className="group/btn brand-button-primary"
               >
-                Try Prompt Studio{' '}
+                Open Prompt Studio{' '}
                 <ArrowUpRight
                   aria-hidden="true"
                   className="h-4 w-4 transition-transform duration-150 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 motion-reduce:transform-none"
@@ -194,7 +194,7 @@ export default function ProjectsMotion() {
               </Link>
               <Link
                 href="/ai-studio"
-                className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]"
+                className="hidden min-h-11 items-center text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9] sm:inline-flex"
               >
                 Explore AI Studio
               </Link>

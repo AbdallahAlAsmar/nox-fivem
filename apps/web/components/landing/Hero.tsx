@@ -2,11 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowDownRight, ArrowUpRight, Check, FileCode2, GitBranch, Sparkles } from 'lucide-react';
+import { ArrowUpRight, FileCode2, GitBranch, Sparkles } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import PrecisionFoundryCanvas from './PrecisionFoundryCanvas';
-
-const PROMISES = ['Built for creators', 'Review every diff', 'Checkpoint before apply'];
 
 const PROMPT_DEMOS = {
   claude: {
@@ -39,27 +37,25 @@ export default function Hero() {
   return (
     <section
       id="home"
-      className="relative overflow-hidden bg-[#0B0C0E] pt-24 pb-16 text-[#F4F1E9] md:pt-28 md:pb-20"
+      className="relative overflow-hidden bg-[#0B0C0E] pt-20 pb-12 text-[#F4F1E9] sm:pt-24 sm:pb-16 md:pt-28 md:pb-20"
     >
       <PrecisionFoundryCanvas />
-      <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-10 px-6 md:px-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
+      <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-6 sm:gap-10 md:px-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.36, ease }}
           className="max-w-xl"
         >
-          <h1 className="text-4xl font-semibold leading-[1.08] tracking-[-0.03em] text-[#F4F1E9] sm:text-5xl lg:text-[3.5rem]">
-            Worlds in motion.
+          <h1 className="text-[1.75rem] font-semibold leading-[1.08] tracking-[-0.03em] text-[#F4F1E9] sm:text-5xl lg:text-[3.5rem]">
+            Shape prompts. <span className="block">Review FiveM diffs.</span>
           </h1>
 
           <p className="mt-5 max-w-lg text-base leading-relaxed text-[#9E988E]">
-            Complexity moves. Clarity is authored. NOXES builds creator-first software —{' '}
-            <strong className="font-medium text-[#F4F1E9]">Prompt Studio</strong> for turning rough ideas into structured prompts, and{' '}
-            <strong className="font-medium text-[#F4F1E9]">NOXES for FiveM</strong> for safe, diff-reviewed server edits.
+            Build a better AI prompt, or review a proposed change to your FiveM server.
           </p>
 
-          <div className="mt-7 flex flex-wrap items-center gap-3">
+          <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-7">
             <Link
               href="/prompt"
               data-track="hero.open_prompt_studio"
@@ -77,34 +73,9 @@ export default function Hero() {
               data-track="hero.create_workspace"
               className="brand-button-secondary"
             >
-              NOXES for FiveM
+              Create a FiveM workspace
             </Link>
-            <a
-              href="#process"
-              className="group inline-flex min-h-[40px] items-center gap-1.5 rounded-[6px] px-3 text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]"
-            >
-              See workflow{' '}
-              <ArrowDownRight
-                aria-hidden="true"
-                className="h-4 w-4 text-[#E83708] transition-transform duration-150 group-hover:translate-x-0.5 group-hover:translate-y-0.5 motion-reduce:transform-none"
-              />
-            </a>
           </div>
-
-          <ul className="mt-8 grid gap-3 border-t border-[#23262B] pt-5 sm:grid-cols-3" aria-label="NOXES principles">
-            {PROMISES.map((promise, idx) => (
-              <motion.li
-                key={promise}
-                initial={reduceMotion ? false : { opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.28, delay: reduceMotion ? 0 : 0.1 + idx * 0.06, ease }}
-                className="flex items-center gap-2 text-xs text-[#9E988E]"
-              >
-                <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-[#E83708]" strokeWidth={2.2} />
-                <span>{promise}</span>
-              </motion.li>
-            ))}
-          </ul>
         </motion.div>
 
         {/* Live Product Preview: Prompt Studio & NOXES for FiveM */}
@@ -114,7 +85,7 @@ export default function Hero() {
             initial={reduceMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.42, delay: reduceMotion ? 0 : 0.08, ease }}
-            className="overflow-hidden rounded-[8px] border border-[#23262B] bg-[#121417] shadow-[0_2px_8px_rgba(0,0,0,0.35)] transition-colors duration-200 hover:border-[#414548]"
+            className="hidden overflow-hidden rounded-[8px] border border-[#23262B] bg-[#121417] shadow-[0_2px_8px_rgba(0,0,0,0.35)] transition-colors duration-200 hover:border-[#414548] lg:block"
           >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#23262B] bg-[#181A1D] px-4 py-2.5">
             <div className="flex items-center gap-1" role="tablist" aria-label="Product preview tabs">
@@ -132,7 +103,7 @@ export default function Hero() {
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`relative whitespace-nowrap rounded-[6px] px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                    className={`relative min-h-11 whitespace-nowrap rounded-[6px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 sm:px-3 sm:py-1.5 ${
                       isSelected ? 'text-[#F4F1E9]' : 'text-[#9E988E] hover:text-[#F4F1E9]'
                     }`}
                   >
@@ -152,7 +123,7 @@ export default function Hero() {
               href={activeTab === 'prompt' ? '/prompt' : '/sign-up'}
               className="group inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-xs text-[#E83708] hover:underline"
             >
-              {activeTab === 'prompt' ? 'Try live' : 'Open workspace'}{' '}
+              {activeTab === 'prompt' ? 'Open Prompt Studio' : 'Create a FiveM workspace'}{' '}
               <ArrowUpRight
                 size={12}
                 className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
@@ -168,7 +139,7 @@ export default function Hero() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
                 transition={{ duration: 0.18, ease }}
-                className="p-5"
+                className="p-3.5 sm:p-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-[#9E988E]">Target model preview</span>
@@ -180,7 +151,7 @@ export default function Hero() {
                           key={key}
                           type="button"
                           onClick={() => setDemoAi(key)}
-                          className={`relative rounded-[6px] border px-2.5 py-1 text-xs font-medium transition-colors duration-150 ${
+                          className={`relative min-h-11 rounded-[6px] border px-2.5 py-2 text-xs font-medium transition-colors duration-150 ${
                             active
                               ? 'border-transparent text-[#F4F1E9]'
                               : 'border-[#23262B] bg-[#0B0C0E] text-[#9E988E] hover:border-[#414548] hover:text-[#F4F1E9]'
@@ -220,7 +191,7 @@ export default function Hero() {
                         </span>
                         <span className="font-mono text-xs text-[#9E988E]">Detailed</span>
                       </div>
-                      <pre className="mt-2.5 whitespace-pre-wrap font-mono text-xs leading-6 text-[#F4F1E9]">
+                      <pre className="mt-2.5 whitespace-pre-wrap font-mono text-xs leading-5 text-[#F4F1E9] sm:leading-6">
                         {demo.output}
                       </pre>
                     </div>
@@ -234,7 +205,7 @@ export default function Hero() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
                 transition={{ duration: 0.18, ease }}
-                className="p-5"
+                className="p-3.5 sm:p-5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9E988E]">
                   <span className="flex min-w-0 items-center gap-1.5 font-mono truncate">

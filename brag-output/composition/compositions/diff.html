@@ -1,0 +1,120 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #0b0c0e;
+    }
+    #diff-card {
+      position: absolute;
+      left: 310px;
+      top: 170px;
+      width: 1300px;
+      background: #121417;
+      border: 1px solid #23262b;
+      border-radius: 8px;
+      overflow: hidden;
+      opacity: 0;
+    }
+    #diff-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 76px;
+      padding: 0 28px;
+      background: #181a1d;
+      border-bottom: 1px solid #23262b;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 26px;
+    }
+    #diff-file { color: #f4f1e9; }
+    #diff-sha { color: #ffb199; }
+    #diff-lines { background: #0b0c0e; }
+    .diff-line {
+      display: flex;
+      align-items: center;
+      min-height: 58px;
+      padding: 0 20px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 26px;
+      line-height: 1.3;
+      border-bottom: 1px solid rgba(35, 38, 43, 0.7);
+    }
+    .diff-n { width: 52px; color: #e4dfd4; flex: none; }
+    .diff-context { color: #e4dfd4; }
+    .diff-old { background: #181a1d; color: #c4beb4; text-decoration: line-through; }
+    .diff-new { background: rgba(232, 55, 8, 0.16); color: #f4f1e9; }
+    .diff-plus { color: #ffb199; margin-right: 10px; }
+    .diff-line-inner { display: flex; align-items: center; width: 100%; opacity: 0; }
+    #diff-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 84px;
+      padding: 0 28px;
+      color: #e4dfd4;
+      font-family: Inter, sans-serif;
+      font-size: 26px;
+    }
+    #diff-chip-inner {
+      display: inline-block;
+      padding: 12px 18px;
+      border-radius: 6px;
+      background: #e83708;
+      color: #1a120e;
+      font-family: Inter, sans-serif;
+      font-size: 28px;
+      font-weight: 600;
+      opacity: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="diff" data-width="1920" data-height="1080">
+    <div id="diff-card">
+      <div id="diff-head">
+        <span id="diff-file">resources/shop/config.lua</span>
+        <span id="diff-sha">Checkpoint a8f3c12</span>
+      </div>
+      <div id="diff-lines">
+        <div class="diff-line diff-context">
+          <span class="diff-n">17</span>
+          <span>Config.WeekendMultiplier = true</span>
+        </div>
+        <div id="line-old" class="clip diff-line diff-old" data-start="1.35" data-duration="5.15" data-track-index="1">
+          <div id="line-old-inner" class="diff-line-inner">
+            <span class="diff-n">18</span>
+            <span>local discount = 0</span>
+          </div>
+        </div>
+        <div id="line-new" class="clip diff-line diff-new" data-start="2.25" data-duration="4.25" data-track-index="2">
+          <div id="line-new-inner" class="diff-line-inner">
+            <span class="diff-n">18</span>
+            <span><span class="diff-plus">+</span>local discount = Config.WeekendMultiplier and 0.2 or 0</span>
+          </div>
+        </div>
+        <div id="line-note" class="clip diff-line diff-new" data-start="3.15" data-duration="3.35" data-track-index="3">
+          <div id="line-note-inner" class="diff-line-inner">
+            <span class="diff-n">19</span>
+            <span><span class="diff-plus">+</span>-- verified against fxmanifest.lua</span>
+          </div>
+        </div>
+      </div>
+      <div id="diff-foot">
+        <span>Files wait for your approval before disk write.</span>
+        <div id="diff-chip" class="clip" data-start="4.3" data-duration="2.2" data-track-index="4">
+          <span id="diff-chip-inner">Ready to review</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    /* beat-locked: 12.65s absolute → 0.45s local */
+    tl.fromTo("#diff-card", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power4.out" }, 0.4);
+    tl.fromTo("#line-old-inner", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power3.out" }, 1.4);
+    tl.fromTo("#line-new-inner", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power3.out" }, 2.3);
+    tl.fromTo("#line-note-inner", { opacity: 0 }, { opacity: 1, duration: 0.25, ease: "power3.out" }, 3.2);
+    tl.fromTo("#diff-chip-inner", { opacity: 0 }, { opacity: 1, duration: 0.28, ease: "power3.out" }, 4.35);
+    tl.to("#diff-card", { opacity: 0, duration: 0.22, ease: "power2.in" }, 6.32);
+    window.__timelines["diff"] = tl;
+  </script>
+</template>

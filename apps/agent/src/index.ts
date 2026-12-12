@@ -248,8 +248,8 @@ async function handleRequest(
       }
 
       case 'git.rollback': {
-        const args = request.args as { sha: string };
-        result = await gitActions.rollback(args.sha);
+        const args = request.args as { sha: string; files: Array<{ path: string; sha256: string }> };
+        result = await gitActions.rollback(args.sha, args.files);
         break;
       }
 

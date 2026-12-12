@@ -1,5 +1,7 @@
 import simpleGit, { SimpleGit } from 'simple-git';
 import * as path from 'path';
+import * as fs from 'fs/promises';
+import * as crypto from 'crypto';
 import { ErrorCodes, createError } from '@fivem-ai/shared';
 
 export class GitActions {
@@ -81,26 +83,108 @@ export class GitActions {
   /**
    * Rollback to a previous checkpoint
    */
-  async rollback(sha: string): Promise<{
+  async rollback(sha: string, expectedFiles: Array<{ path: string; sha256: string }>): Promise<{
     sha: string;
     rolledBackFiles: string[];
     success: boolean;
+    error?: string;
+    retryable?: boolean;
   }> {
+    let mutationStarted = false;
     try {
-      // Get list of files that will change
-      const diff = await this.git.diff(['--name-only', sha]);
+      if (!/^[0-9a-f]{40,64}$/i.test(sha)) {
+        throw new Error('Invalid checkpoint identifier');
+      }
+      if (!Array.isArray(expectedFiles) || expectedFiles.length === 0) {
+        throw new Error('No changed files were provided for restore');
+      }
 
-      // Reset to the checkpoint
+      const head = (await this.git.revparse(['HEAD'])).trim();
+      if (head !== sha) {
+        throw new Error('This is no longer the latest checkpoint. Restore newer changes first.');
+      }
+
+      const expectedByPath = new Map<string, string>();
+      const rootRealPath = await fs.realpath(this.rootPath);
+      for (const file of expectedFiles) {
+        const relativePath = file.path.replace(/\\/g, '/');
+        const resolved = path.resolve(this.rootPath, relativePath);
+        if (
+          !relativePath ||
+          path.isAbsolute(relativePath) ||
+          relativePath.split('/').some((part) => part === '..' || part.toLowerCase() === '.git') ||
+          resolved === this.rootPath ||
+          !resolved.startsWith(`${this.rootPath}${path.sep}`) ||
+          !/^[0-9a-f]{64}$/i.test(file.sha256) ||
+          expectedByPath.has(relativePath)
+        ) {
+          throw new Error('Invalid or duplicate file in restore request');
+        }
+        expectedByPath.set(relativePath, file.sha256.toLowerCase());
+      }
+
+      const status = await this.git.status();
+      for (const entry of status.files) {
+        const relativePath = entry.path.replace(/\\/g, '/');
+        if (!expectedByPath.has(relativePath)) {
+          throw new Error(`Restore stopped because another file changed: ${relativePath}`);
+        }
+        if (entry.index !== ' ' && entry.index !== '?') {
+          throw new Error(`Restore stopped because ${relativePath} has staged changes`);
+        }
+      }
+
+      // Verify every current file against the exact post-apply content. This
+      // prevents a restore from overwriting edits made after the approved change.
+      for (const [relativePath, expectedHash] of expectedByPath) {
+        const absolutePath = path.resolve(this.rootPath, relativePath);
+        const realPath = await fs.realpath(absolutePath);
+        if (!realPath.startsWith(`${rootRealPath}${path.sep}`)) {
+          throw new Error(`Restore stopped because ${relativePath} resolves outside the server folder`);
+        }
+        const content = await fs.readFile(absolutePath);
+        const actualHash = crypto.createHash('sha256').update(content).digest('hex');
+        if (actualHash !== expectedHash) {
+          throw new Error(`Restore stopped because ${relativePath} changed after apply`);
+        }
+      }
+
+      const newFiles: string[] = [];
+      for (const relativePath of expectedByPath.keys()) {
+        const tracked = await this.git.raw([
+          'ls-tree', '-r', '--name-only', '-z', sha, '--', relativePath,
+        ]);
+        if (!tracked.split('\0').includes(relativePath)) newFiles.push(relativePath);
+      }
+
+      // The checkpoint contains the exact pre-apply contents. The checks above
+      // guarantee that --hard can only discard this change's known post-image.
+      mutationStarted = true;
       await this.git.reset(['--hard', sha]);
-
-      const rolledBackFiles = diff.split('\n').filter(Boolean);
+      for (const relativePath of newFiles) {
+        const absolutePath = path.resolve(this.rootPath, relativePath);
+        const realPath = await fs.realpath(absolutePath);
+        if (!realPath.startsWith(`${rootRealPath}${path.sep}`)) {
+          throw new Error(`Restore stopped because ${relativePath} resolves outside the server folder`);
+        }
+        await fs.unlink(absolutePath);
+      }
 
       return {
         sha,
-        rolledBackFiles,
+        rolledBackFiles: [...expectedByPath.keys()],
         success: true,
       };
     } catch (error: any) {
+      if (!mutationStarted) {
+        return {
+          sha,
+          rolledBackFiles: [],
+          success: false,
+          retryable: true,
+          error: error?.message || 'Restore preconditions were not met',
+        };
+      }
       throw createError(ErrorCodes.GIT_ROLLBACK_FAILED, error.message);
     }
   }

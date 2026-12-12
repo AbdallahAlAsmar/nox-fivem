@@ -11,7 +11,7 @@ import {
   ArrowUpCircle, Trash2, Terminal,
 } from 'lucide-react';
 import useSWR from 'swr';
-import { fetchServers, fetchResourceCatalog, installResource, fetchResourceInstalls, rollbackResourceInstall, scanResources } from '@/lib/api';
+import { fetchServers, fetchResourceCatalog, installResource, fetchResourceInstalls, scanResources } from '@/lib/api';
 import { ErrorBoundary } from '@/components/ui/error-boundary';
 import { toast } from 'sonner';
 import { useNotifications } from '@/components/notifications';
@@ -62,7 +62,6 @@ export default function ResourceHubPage() {
   const [installing, setInstalling] = useState<string | null>(null);
   const [installs, setInstalls] = useState<ResourceInstall[]>([]);
   const [installLoading, setInstallLoading] = useState(false);
-  const [rollbacking, setRollbacking] = useState<string | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const { addNotification } = useNotifications();
 
@@ -144,30 +143,6 @@ export default function ResourceHubPage() {
       });
     } finally {
       setInstalling(null);
-    }
-  };
-
-  const handleRollback = async (installId: string, resourceName: string) => {
-    setRollbacking(installId);
-    try {
-      await rollbackResourceInstall(installId);
-      toast.success(`Rollback initiated for ${resourceName}`);
-      addNotification({
-        type: 'info',
-        title: `Rolling back ${resourceName}`,
-        message: 'Resource rollback in progress...',
-      });
-      await refreshInstalls();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : `Failed to rollback ${resourceName}`;
-      toast.error(message);
-      addNotification({
-        type: 'failure',
-        title: 'Rollback Failed',
-        message,
-      });
-    } finally {
-      setRollbacking(null);
     }
   };
 
@@ -349,18 +324,13 @@ export default function ResourceHubPage() {
                               {/* Actions */}
                               <div className="flex items-center gap-2">
                                 {install.status === 'installed' && (
-                                  <button
-                                    onClick={() => handleRollback(install.id, install.name)}
-                                    disabled={rollbacking === install.id}
-                                    className="flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-[#f59e0b] bg-[#f59e0b]/10 border border-[#f59e0b]/30 hover:bg-[#f59e0b]/20 transition-colors disabled:opacity-50"
+                                  <span
+                                    title="Resource install rollback is unavailable until the agent-side installer ships. Use Changes to restore applied file edits."
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs uppercase tracking-wider text-white/35 border border-white/10"
                                   >
-                                    {rollbacking === install.id ? (
-                                      <Loader2 className="w-3 h-3 animate-spin" />
-                                    ) : (
-                                      <RotateCcw className="w-3 h-3" />
-                                    )}
-                                    Rollback
-                                  </button>
+                                    <RotateCcw className="w-3 h-3" />
+                                    Rollback unavailable
+                                  </span>
                                 )}
                                 <span className="font-mono text-xs text-white/30">
                                   {new Date(install.createdAt).toLocaleTimeString()}

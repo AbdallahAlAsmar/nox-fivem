@@ -215,6 +215,25 @@ export async function cancelChange(changeId: string): Promise<any> {
   return res.json();
 }
 
+/** Restore an applied change to the Git checkpoint recorded before its apply. */
+export async function rollbackChange(changeId: string): Promise<{ status: string; files: string[] }> {
+  const res = await authedFetch(
+    `${ORCHESTRATOR_URL}/api/changes/${changeId}/rollback`,
+    { method: 'POST' },
+  );
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const body = await res.json();
+      if (body?.error) detail = ` — ${body.error}`;
+    } catch {
+      // fall back to the HTTP status
+    }
+    throw new Error(`Failed to restore change (${res.status})${detail}`);
+  }
+  return res.json();
+}
+
 /** Scan resources for a server */
 export async function scanResources(serverId: string): Promise<any> {
   const res = await authedFetch(

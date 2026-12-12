@@ -1,0 +1,94 @@
+<template>
+  <style>
+    @font-face {
+      font-family: "Barlow Condensed";
+      src: url("assets/fonts/barlow-condensed-700.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: block;
+    }
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #0b0c0e;
+      overflow: hidden;
+    }
+    #hook-glow {
+      position: absolute;
+      left: 510px;
+      top: 160px;
+      width: 900px;
+      height: 760px;
+      background: radial-gradient(circle, rgba(232, 55, 8, 0.23) 0%, rgba(232, 55, 8, 0) 68%);
+      opacity: 0;
+    }
+    #hook-stage {
+      position: absolute;
+      left: 160px;
+      right: 160px;
+      top: 300px;
+    }
+    #hook-mark-inner {
+      width: 84px;
+      height: 84px;
+      display: block;
+      opacity: 0.55;
+    }
+    #hook-title-inner {
+      margin-top: 28px;
+      color: #f4f1e9;
+      font-family: "Barlow Condensed", sans-serif;
+      font-weight: 700;
+      font-size: 108px;
+      line-height: 0.92;
+      letter-spacing: -0.02em;
+      opacity: 0;
+    }
+    #hook-rule {
+      width: 72px;
+      height: 4px;
+      margin-top: 28px;
+      background: #e83708;
+      opacity: 0;
+    }
+    #hook-sub-inner {
+      margin-top: 22px;
+      color: #e4dfd4;
+      font-family: Inter, sans-serif;
+      font-weight: 400;
+      font-size: 32px;
+      letter-spacing: 0.01em;
+      opacity: 0;
+    }
+  </style>
+  <div id="root" data-composition-id="hook" data-width="1920" data-height="1080">
+    <div id="hook-glow" data-layout-ignore="true" data-layout-allow-overflow="true"></div>
+    <div id="hook-stage">
+      <div id="hook-mark" class="clip" data-start="0" data-duration="5.1" data-track-index="1">
+        <img id="hook-mark-inner" src="assets/brand/noxes-symbol.svg" alt="" width="84" height="84" />
+      </div>
+      <div id="hook-title" class="clip" data-start="1.45" data-duration="3.65" data-track-index="2">
+        <h1 id="hook-title-inner">Worlds in motion.</h1>
+      </div>
+      <div id="hook-rule-clip" class="clip" data-start="2.15" data-duration="2.95" data-track-index="3">
+        <div id="hook-rule"></div>
+      </div>
+      <div id="hook-sub" class="clip" data-start="3.55" data-duration="1.55" data-track-index="4">
+        <p id="hook-sub-inner">Clarity is authored.</p>
+      </div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    /* bass at 1.60s is 0.84 — glow lands at 0.23, not a pulse */
+    tl.fromTo("#hook-glow", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power2.out" }, 0.4);
+    tl.fromTo("#hook-mark-inner", { opacity: 0.55, filter: "blur(0px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.35, ease: "power2.out" }, 0.35);
+    /* beat-locked: 1.60s */
+    tl.fromTo("#hook-title-inner", { opacity: 0, filter: "blur(8px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.32, ease: "power4.out" }, 1.55);
+    tl.fromTo("#hook-rule", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 2.2);
+    tl.fromTo("#hook-sub-inner", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 3.65);
+    tl.to("#hook-stage", { opacity: 0, duration: 0.26, ease: "power2.in" }, 4.9);
+    tl.to("#hook-glow", { opacity: 0, duration: 0.26, ease: "power2.in" }, 4.9);
+    window.__timelines["hook"] = tl;
+  </script>
+</template>

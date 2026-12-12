@@ -11,7 +11,7 @@ export default function GetStarted() {
   return (
     <section
       id="get-started"
-      className="border-t border-[#23262B] bg-[#0B0C0E] py-16 text-[#F4F1E9] md:py-20"
+      className="border-t border-[#23262B] bg-[#0B0C0E] py-12 text-[#F4F1E9] sm:py-16 md:py-20"
       aria-labelledby="get-started-heading"
     >
       <motion.div
@@ -29,15 +29,15 @@ export default function GetStarted() {
             Shape systems. Tell stories. Move worlds.
           </h2>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-[#9E988E] md:text-base">
-            Start structuring prompts immediately in Prompt Studio, or create a workspace to connect your FiveM server.
+            Open Prompt Studio, or create a workspace to connect a FiveM server.
           </p>
         </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-3">
+        <div className="flex w-full flex-col items-stretch gap-3 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
           <Link
             href="/prompt"
             data-track="cta.open_prompt_studio"
-            className="group brand-button-primary"
+            className="group w-full brand-button-primary sm:w-auto"
           >
             <Sparkles aria-hidden="true" className="h-4 w-4" />
             Open Prompt Studio
@@ -45,9 +45,9 @@ export default function GetStarted() {
           <Link
             href="/sign-up"
             data-track="cta.create_workspace"
-            className="group brand-button-secondary"
+            className="group w-full brand-button-secondary sm:w-auto"
           >
-            Create FiveM workspace{' '}
+            Create a FiveM workspace{' '}
             <ArrowRight
               aria-hidden="true"
               className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"

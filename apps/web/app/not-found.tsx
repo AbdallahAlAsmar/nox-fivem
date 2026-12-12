@@ -11,7 +11,7 @@ export default function NotFoundPage() {
         </p>
         <a
           href="/"
-          className="inline-flex items-center gap-2 px-5 py-2.5 font-mono text-xs uppercase tracking-[1.4px] text-[#111315] bg-[#E83708] hover:bg-[#d43106] font-semibold transition-opacity duration-100"
+          className="inline-flex min-h-11 items-center gap-2 px-5 py-2.5 font-mono text-xs uppercase tracking-[1.4px] text-[#111315] bg-[#E83708] hover:bg-[#d43106] font-semibold transition-opacity duration-100"
         >
           ← Back to Home
         </a>

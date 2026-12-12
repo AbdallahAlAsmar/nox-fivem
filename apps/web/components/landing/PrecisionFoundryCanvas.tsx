@@ -26,6 +26,7 @@ export default function PrecisionFoundryCanvas() {
     if (!ctx) return;
 
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const useStaticField = reduceMotion || window.matchMedia('(pointer: coarse)').matches;
     const STEP = 56;
     let width = 0;
     let height = 0;
@@ -110,7 +111,7 @@ export default function PrecisionFoundryCanvas() {
         }
       }
 
-      if (reduceMotion) return;
+      if (useStaticField) return;
 
       // Ambient occasional pulse even without pointer
       if (Math.random() < dt * 1.8 && cols > 2 && rows > 2) {
@@ -158,7 +159,7 @@ export default function PrecisionFoundryCanvas() {
     };
 
     const loop = (now: number) => {
-      if (!isVisible || document.hidden || reduceMotion) {
+      if (!isVisible || document.hidden || useStaticField) {
         rafId = 0;
         return;
       }
@@ -169,7 +170,7 @@ export default function PrecisionFoundryCanvas() {
     };
 
     const startLoop = () => {
-      if (!rafId && isVisible && !document.hidden && !reduceMotion) {
+      if (!rafId && isVisible && !document.hidden && !useStaticField) {
         lastTime = performance.now();
         rafId = window.requestAnimationFrame(loop);
       }

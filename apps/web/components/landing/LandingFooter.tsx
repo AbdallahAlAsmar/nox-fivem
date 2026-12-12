@@ -16,10 +16,10 @@ export default function LandingFooter() {
         </Link>
         <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
           <Link href="/prompt" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">Prompt Studio</Link>
-          <Link href="/projects" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">Projects</Link>
+          <Link href="/#products" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">Products</Link>
           <Link href="/ai-studio" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">AI Studio</Link>
           <Link href="/#process" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">Process</Link>
-          <Link href="/#principles" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">Principles</Link>
+          <Link href="/help" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">Help &amp; support</Link>
           <Link href="/sign-in" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">Sign in</Link>
         </nav>
         <p className="font-mono text-xs text-[#9E988E] md:text-right">© {YEAR} NOXES · Worlds in Motion.</p>

@@ -96,11 +96,11 @@ export function FeedbackWidget() {
           type="button"
           onClick={handleOpen}
           data-track="feedback.button_click"
-          className="flex min-h-[40px] items-center gap-2 rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-1.5 text-xs font-medium text-[#EAE6DC] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition-colors duration-150 hover:border-[#414548]"
+          className="flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-[6px] border border-[#23262B] bg-[#121417] p-2.5 text-xs font-medium text-[#EAE6DC] shadow-[0_2px_8px_rgba(0,0,0,0.28)] transition-colors duration-150 hover:border-[#414548] sm:justify-start sm:px-3 sm:py-1.5"
           aria-label="Send feedback"
         >
           <MessageSquare size={14} className="text-[#E83708]" />
-          <span>Feedback</span>
+          <span className="sr-only sm:not-sr-only">Feedback</span>
         </button>
       ) : (
         <div ref={panelRef} className="w-[320px] max-w-[calc(100vw-2rem)] rounded-[8px] border border-[#23262B] bg-[#121417] p-4 shadow-[0_2px_8px_rgba(0,0,0,0.35)]">

@@ -1,0 +1,209 @@
+{
+  "version": 1,
+  "historyId": "fb76c3d4-3121-4789-ad54-2b93bdd8343c",
+  "currentRevision": "3759ae61-b159-4896-992b-d54167de2512",
+  "pendingChanges": false,
+  "files": {
+    "AGENTS.md": {
+      "hash": "97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\97\\97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013"
+    },
+    "CLAUDE.md": {
+      "hash": "97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\97\\97553e61c526a0958e8fc333a25b3b87cc81796a820b9dd40a32b1581fc31013"
+    },
+    "assets/brand/noxes-symbol.svg": {
+      "hash": "e542331cd47d14f0b6ce19b13505eed0e71706355cf6d834ba63709a96979aec",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\e5\\e542331cd47d14f0b6ce19b13505eed0e71706355cf6d834ba63709a96979aec"
+    },
+    "assets/fonts/barlow-condensed-700.woff2": {
+      "hash": "8320299532b4b81498d5b3714d49c9d5938883b55f4c2a1efe6f105bf4a942bd",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\83\\8320299532b4b81498d5b3714d49c9d5938883b55f4c2a1efe6f105bf4a942bd"
+    },
+    "assets/fonts/barlow-condensed-900.woff2": {
+      "hash": "a4e68fc00bdc9c16bc5e6304f4d4878f7aeb7457d437eab3149b9a627de14a4c",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\a4\\a4e68fc00bdc9c16bc5e6304f4d4878f7aeb7457d437eab3149b9a627de14a4c"
+    },
+    "assets/music/audio-data.json": {
+      "hash": "80d6482caca63b67a833bb196ae3b05f8070dc879ea7233fc00aaf9860f05acc",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\80\\80d6482caca63b67a833bb196ae3b05f8070dc879ea7233fc00aaf9860f05acc"
+    },
+    "assets/sfx/impact/impactSoft_medium_000.ogg": {
+      "hash": "7d3ba0bb5e60a11b5d3e558c141303dcf494256675fbf753c0d252d2cf0481e3",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\7d\\7d3ba0bb5e60a11b5d3e558c141303dcf494256675fbf753c0d252d2cf0481e3"
+    },
+    "assets/sfx/interface/click_003.ogg": {
+      "hash": "2fa929138bc3a0f432696588f66eac94b8f6d463905ec8808c6461ce4b054292",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\2f\\2fa929138bc3a0f432696588f66eac94b8f6d463905ec8808c6461ce4b054292"
+    },
+    "assets/sfx/interface/click_005.ogg": {
+      "hash": "a3ee7ebb036bc3cdc218ae52bb27548c4f49bcf07505274f8b61b1af8236acc2",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\a3\\a3ee7ebb036bc3cdc218ae52bb27548c4f49bcf07505274f8b61b1af8236acc2"
+    },
+    "compositions/diff.html": {
+      "hash": "1261a7c069ed3b2dcf607caa6d8b37e34c49193ac6086e402de20d1732680a12",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\12\\1261a7c069ed3b2dcf607caa6d8b37e34c49193ac6086e402de20d1732680a12"
+    },
+    "compositions/hook.html": {
+      "hash": "0a8a21f51f531b62e10c660d3b89023ad663a66dc12fed421647d0699178413c",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\0a\\0a8a21f51f531b62e10c660d3b89023ad663a66dc12fed421647d0699178413c"
+    },
+    "compositions/outro.html": {
+      "hash": "5fa813c0814bab1b3afc384c0157ce7f03afcd01a8fad115cceedf6dc5a1a922",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\5f\\5fa813c0814bab1b3afc384c0157ce7f03afcd01a8fad115cceedf6dc5a1a922"
+    },
+    "compositions/prompt.html": {
+      "hash": "7d0c1953037a3155940e7405861a801d266b66a018345aac6fa0266b4f24a38d",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\7d\\7d0c1953037a3155940e7405861a801d266b66a018345aac6fa0266b4f24a38d"
+    },
+    "hyperframes.json": {
+      "hash": "35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\35\\35a6d4ea79ebe911f0d81705f7aace5d8ff0316b745b0311d56af50c9c237cb7"
+    },
+    "index.html": {
+      "hash": "0bc6077dd236234c3002a500f5dfcfbcb5f8d90f6605d2758b24276cef732c55",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\0b\\0bc6077dd236234c3002a500f5dfcfbcb5f8d90f6605d2758b24276cef732c55"
+    },
+    "meta.json": {
+      "hash": "0a4d5d33b69fc783ffe84129e6ec63474decf8d7e01f2134c638d6d917d6a594",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\0a\\0a4d5d33b69fc783ffe84129e6ec63474decf8d7e01f2134c638d6d917d6a594"
+    },
+    "package.json": {
+      "hash": "bee8f4aa07632efc0d1d5a8a25002bd2fc882e3ef22892cb59a2d2e9b5620ef1",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\be\\bee8f4aa07632efc0d1d5a8a25002bd2fc882e3ef22892cb59a2d2e9b5620ef1"
+    },
+    "assets/music/happy-beats-business-moves-vol-11-by-ende-dot-app.mp3": {
+      "hash": "364a546834db4c0c2e3b3240eb6df03e98b7362230154b04c5c614442f6660d7",
+      "content": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\36\\364a546834db4c0c2e3b3240eb6df03e98b7362230154b04c5c614442f6660d7"
+    }
+  },
+  "revisions": {
+    "3759ae61-b159-4896-992b-d54167de2512": {
+      "actor": {
+        "kind": "outside",
+        "name": "Outside"
+      },
+      "label": "Changed outside the app",
+      "startedAt": 1796753716368,
+      "endedAt": 1796753716392,
+      "files": {
+        "compositions/diff.html": {
+          "before": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\ea\\eab3b39d6357f4b1f2f162dd8215b91ceac7b988387f5ffe265c54bb23e5894a",
+          "after": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\12\\1261a7c069ed3b2dcf607caa6d8b37e34c49193ac6086e402de20d1732680a12"
+        },
+        "compositions/hook.html": {
+          "before": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\a6\\a627bd487bcd131311f8a1417f4cabbf36e570d41205606db992b96a87040e09",
+          "after": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\0a\\0a8a21f51f531b62e10c660d3b89023ad663a66dc12fed421647d0699178413c"
+        },
+        "compositions/prompt.html": {
+          "before": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\1d\\1df26fd0cd8d4415f4194643f5ce5dbfbb9c3a718eb31f862f4e6391c5da86ed",
+          "after": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\7d\\7d0c1953037a3155940e7405861a801d266b66a018345aac6fa0266b4f24a38d"
+        },
+        "index.html": {
+          "before": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\8c\\8cd82fc1a1e000d335d48aee3f725ffb55edcf990751bbf966257c65e4c92978",
+          "after": "C:\\Users\\2026\\.cache\\hyperframes\\history\\fb76c3d4-3121-4789-ad54-2b93bdd8343c\\blobs\\0b\\0bc6077dd236234c3002a500f5dfcfbcb5f8d90f6605d2758b24276cef732c55"
+        }
+      }
+    }
+  },
+  "checks": {
+    "latest": {
+      "revision": "3759ae61-b159-4896-992b-d54167de2512",
+      "id": "f4f011dc-8b45-40af-a14e-8aa1d0b1a02b"
+    },
+    "revisions": {
+      "3759ae61-b159-4896-992b-d54167de2512": [
+        {
+          "id": "f4f011dc-8b45-40af-a14e-8aa1d0b1a02b",
+          "scope": "project",
+          "report": "C:\\Users\\2026\\Desktop\\Noxes\\Noxes-app\\brag-output\\composition\\.hyperframes\\artifacts\\checks\\f4f011dc-8b45-40af-a14e-8aa1d0b1a02b.json",
+          "metadata": {
+            "ok": true,
+            "browserSkipped": false,
+            "options": {
+              "samples": 9,
+              "atTransitions": false,
+              "maxIssues": 80,
+              "collapseStatic": true,
+              "tolerance": 2,
+              "timeout": 45000,
+              "cache": true,
+              "contrast": true,
+              "craft": true,
+              "strict": false,
+              "snapshots": false,
+              "safeZones": [
+                "tiktok",
+                "reels",
+                "shorts"
+              ],
+              "browserGpuMode": "auto",
+              "includeUnmounted": false
+            }
+          },
+          "createdAt": 1796753777364,
+          "contentHash": "d04160fb72c466f30945a577b005a4065b1d3dab9388765a90c9f848980fb49f",
+          "revision": "3759ae61-b159-4896-992b-d54167de2512",
+          "inputFingerprint": "84404abcecfa9c4e0fc23ffa39b07e48733233972cdaa228c432ebb5fe0dd259",
+          "inputScope": "local-project-files",
+          "attribution": "recorded-revision"
+        }
+      ]
+    },
+    "unversioned": [
+      {
+        "id": "cb09308a-f140-4f60-9b2f-ba42e1a7bbac",
+        "scope": "project",
+        "report": "C:\\Users\\2026\\Desktop\\Noxes\\Noxes-app\\brag-output\\composition\\.hyperframes\\artifacts\\checks\\cb09308a-f140-4f60-9b2f-ba42e1a7bbac.json",
+        "metadata": {
+          "ok": false,
+          "browserSkipped": false,
+          "options": {
+            "samples": 9,
+            "atTransitions": false,
+            "maxIssues": 80,
+            "collapseStatic": true,
+            "tolerance": 2,
+            "timeout": 45000,
+            "cache": true,
+            "contrast": true,
+            "craft": true,
+            "strict": false,
+            "snapshots": false,
+            "safeZones": [
+              "tiktok",
+              "reels",
+              "shorts"
+            ],
+            "browserGpuMode": "auto",
+            "includeUnmounted": false
+          }
+        },
+        "createdAt": 1796753663368,
+        "contentHash": "25fcbba5fcd1de662ca3b7fbb00da09cbf1ae1997384542a776d6f31f78dfb58",
+        "revision": null,
+        "inputFingerprint": "f39d2786f0caddd8cd05a18c08d347f754529feaafb521cff50b320e2b30ff76",
+        "inputScope": "local-project-files",
+        "attribution": "unversioned"
+      }
+    ]
+  },
+  "snapshots": {
+    "latest": null,
+    "revisions": {},
+    "unversioned": []
+  },
+  "renders": {
+    "latest": {
+      "id": "bbd892c6-2e66-40c7-9412-c9e415c75065",
+      "completedAt": 1796753866477,
+      "output": "C:\\Users\\2026\\Desktop\\Noxes\\Noxes-app\\brag-output\\brag.mp4",
+      "status": "completed",
+      "revision": "3759ae61-b159-4896-992b-d54167de2512"
+    },
+    "retainedRevisions": [
+      "3759ae61-b159-4896-992b-d54167de2512"
+    ]
+  },
+  "pendingArtifactCleanup": []
+}

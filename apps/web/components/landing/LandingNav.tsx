@@ -7,10 +7,10 @@ import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 
 
 const LINKS = [
   { href: '/prompt', label: 'Prompt Studio' },
-  { href: '/projects', label: 'Projects' },
+  { href: '/#products', label: 'Products' },
   { href: '/ai-studio', label: 'AI Studio' },
   { href: '/#process', label: 'Process' },
-  { href: '/#principles', label: 'Principles' },
+  { href: '/help', label: 'Help' },
 ];
 
 export default function LandingNav() {
@@ -77,7 +77,7 @@ export default function LandingNav() {
           </Link>
           <Link
             href="/sign-up"
-            className="group inline-flex min-h-[38px] items-center gap-1.5 rounded-[6px] bg-[#E83708] px-3.5 py-2 text-xs font-semibold text-[#0B0C0E] transition-colors duration-150 hover:bg-[#d43106]"
+            className="group inline-flex min-h-11 items-center gap-1.5 rounded-[6px] bg-[#E83708] px-3.5 py-2 text-xs font-semibold text-[#0B0C0E] transition-colors duration-150 hover:bg-[#d43106]"
           >
             Get started
             <ArrowUpRight
@@ -89,7 +89,7 @@ export default function LandingNav() {
 
         <button
           type="button"
-          className="inline-flex h-10 w-10 items-center justify-center rounded-[6px] border border-[#23262B] bg-[#121417] text-[#F4F1E9] transition-colors hover:border-[#414548] md:hidden"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-[6px] border border-[#23262B] bg-[#121417] text-[#F4F1E9] transition-colors hover:border-[#414548] md:hidden"
           aria-label={menuOpen ? 'Close menu' : 'Open menu'}
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"

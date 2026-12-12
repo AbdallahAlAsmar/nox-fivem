@@ -1,0 +1,11 @@
+# Handoff
+
+The Iced replacement lives in `apps/rust-desktop/`; the Tauri app remains the workflow and backend reference. Read [MAP.md](MAP.md), [DECISIONS.md](DECISIONS.md), and [GLOSSARY.md](GLOSSARY.md) before extending the port.
+
+The current Windows preview uses the NOXES Studio palette and exact supplied wordmark artwork, with the light wordmark background removed by a source crop. The approved campaign artwork is used as atmosphere only; it does not supply fake dashboard data. The first-run route has one primary folder action, a native Windows folder chooser, a cancellable background scan, inline validation/recovery, a pre-add name review, a locally persisted server list, confirmation and undo for removal, and a real resource-directory listing with a name filter. A restrained progress marker animates only while the local scan runs and follows the Windows client-area animation preference. First-run navigation progressively discloses server-specific, agent, and account destinations.
+
+The route list preserves Servers, Resources, Server Settings, Chat, Players, Changes, Error Analysis, Console, Account, Billing, and Settings. Routes requiring the NOXES agent or Clerk sign-in explicitly show that they are offline; no server connection, account data, billing state, or agent activity is simulated. Current workspace entries are saved to `%APPDATA%\\Noxes\\rust-servers.json`. They are intentionally separate from the Tauri `config.json` until the settings migration is mapped.
+
+Verification: `cargo fmt`, `cargo check --offline`, and `cargo build --offline` pass on Windows. Impeccable’s detector does not support `.rs`, so its empty output is not evidence of a clean scan. CUA did not expose the Iced window, so a screenshot-based visual/focus assessment and live control check remain unavailable; do not claim rendered polish is confirmed. Impeccable Assessment A must be rerun after any subsequent source edits.
+
+The Tauri app remains unchanged as the behavior reference. Next: complete rendered keyboard/focus review, connect the existing Rust server and agent logic, resolve system-browser Clerk authentication while preserving the backend token contract, and map current Tauri settings/config persistence before cutover.

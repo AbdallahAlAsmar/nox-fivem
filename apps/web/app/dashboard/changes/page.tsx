@@ -5,7 +5,7 @@ import useSWR from 'swr';
 import { FileDiff, Clock, CheckCircle2, XCircle, RotateCcw, ChevronDown, ChevronUp, AlertCircle, Filter, Check, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { fetchServers } from '@/lib/api';
-import { fetchAllChangesGlobal, applyChange, cancelChange, batchApproveChanges, batchCancelChanges } from '@/lib/api';
+import { fetchAllChangesGlobal, applyChange, cancelChange, rollbackChange, batchApproveChanges, batchCancelChanges } from '@/lib/api';
 import { DiffViewer } from '@/components/ui/DiffViewer';
 
 export default function ChangesPage() {
@@ -14,6 +14,8 @@ export default function ChangesPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchSuccess, setBatchSuccess] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
 
   const { data: servers, isLoading: loadingServers, error: serversError, mutate: mutateServers } = useSWR('servers', fetchServers, {
     fallbackData: [],
@@ -52,6 +54,22 @@ export default function ChangesPage() {
       mutate();
     } catch (e) {
       console.error('Failed to cancel:', e);
+    }
+  };
+
+  const handleRollback = async (id: string) => {
+    if (!window.confirm('Restore this change from its Git checkpoint? Files changed since this apply will be left untouched and the restore will stop.')) return;
+    setRestoringId(id);
+    setRestoreError(null);
+    try {
+      const result = await rollbackChange(id);
+      setBatchSuccess(`Restored ${result.files.length} file${result.files.length === 1 ? '' : 's'} from the checkpoint`);
+      mutate();
+      setTimeout(() => setBatchSuccess(null), 4000);
+    } catch (error) {
+      setRestoreError(error instanceof Error ? error.message : 'Restore failed');
+    } finally {
+      setRestoringId(null);
     }
   };
 
@@ -222,6 +240,11 @@ export default function ChangesPage() {
             </motion.div>
           )}
         </AnimatePresence>
+        {restoreError && (
+          <div role="alert" className="px-4 py-3 bg-[rgba(239,68,68,0.1)] border border-[rgba(239,68,68,0.3)] rounded-lg">
+            <span className="font-mono text-xs text-[#ef4444]">{restoreError}</span>
+          </div>
+        )}
 
         {/* Timeline */}
         {loadingServers || loadingChanges ? (
@@ -269,6 +292,9 @@ export default function ChangesPage() {
                     onToggle={() => setExpandedId(expandedId === change.id ? null : change.id)}
                     onApply={() => handleApply(change.id)}
                     onCancel={() => handleCancel(change.id)}
+                    onRollback={() => handleRollback(change.id)}
+                    canRollback={change.status === 'applied' && Boolean(change.gitCheckpointSha && Array.isArray(change.applyResult?.restoreFiles))}
+                    restoring={restoringId === change.id}
                     onToggleSelect={() => toggleSelect(change.id)}
                     statusColor={statusColor}
                     statusIcon={statusIcon}
@@ -291,6 +317,9 @@ function ChangeRow({
   onToggle,
   onApply,
   onCancel,
+  onRollback,
+  canRollback,
+  restoring,
   onToggleSelect,
   statusColor,
   statusIcon,
@@ -302,6 +331,9 @@ function ChangeRow({
   onToggle: () => void;
   onApply: () => void;
   onCancel: () => void;
+  onRollback: () => void;
+  canRollback: boolean;
+  restoring: boolean;
   onToggleSelect: () => void;
   statusColor: (s: string) => string;
   statusIcon: (s: string) => React.ReactNode;
@@ -392,6 +424,22 @@ function ChangeRow({
         {isExpanded && change.diff && (
           <div className="border-t border-[rgba(255,255,255,0.06)] px-5 py-3">
             <DiffViewer diff={change.diff} />
+            {canRollback && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
+                <p className="max-w-xl text-xs leading-relaxed text-white/50">
+                  Restores only these files. NOXES stops if they changed later, another file changed, or a newer checkpoint exists.
+                </p>
+                <button
+                  type="button"
+                  onClick={onRollback}
+                  disabled={restoring}
+                  className="inline-flex min-h-11 items-center gap-2 border border-[#E83708]/40 bg-[#E83708]/10 px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-[#F4F1E9] transition-colors hover:bg-[#E83708]/20 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  {restoring ? 'Restoring…' : 'Restore checkpoint'}
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

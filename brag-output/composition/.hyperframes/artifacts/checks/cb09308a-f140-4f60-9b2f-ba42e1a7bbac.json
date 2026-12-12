@@ -1,0 +1,561 @@
+{
+  "ok": false,
+  "strict": false,
+  "browserSkipped": false,
+  "lint": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 2,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "timeline_track_too_dense",
+        "severity": "warning",
+        "message": "This HTML file has 4 timed elements. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\2026\\Desktop\\Noxes\\Noxes-app\\brag-output\\composition\\compositions\\diff.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move coherent scene groups into smaller .html files and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate."
+      },
+      {
+        "code": "timeline_track_too_dense",
+        "severity": "warning",
+        "message": "This HTML file has 4 timed elements. Smaller sub-compositions keep timelines easier to read, iterate on, and diff.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "C:\\Users\\2026\\Desktop\\Noxes\\Noxes-app\\brag-output\\composition\\compositions\\hook.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0,
+        "fixHint": "Move coherent scene groups into smaller .html files and mount them from the parent with data-composition-src so the timeline stays easier to inspect, revise, and validate."
+      }
+    ],
+    "filesScanned": 5
+  },
+  "runtime": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 8,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-hook\" is 0.12s but its slot (data-duration) is 0.45s — the slot is shortened to the media length when rendered. Set data-duration to ~0.12s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "22.5",
+          "data-width": "1920",
+          "data-height": "1080"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-card\" is 0.12s but its slot (data-duration) is 0.45s — the slot is shortened to the media length when rendered. Set data-duration to ~0.12s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "22.5",
+          "data-width": "1920",
+          "data-height": "1080"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-prompt\" is 0.01s but its slot (data-duration) is 0.40s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "22.5",
+          "data-width": "1920",
+          "data-height": "1080"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-d1\" is 0.01s but its slot (data-duration) is 0.40s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "22.5",
+          "data-width": "1920",
+          "data-height": "1080"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-d2\" is 0.01s but its slot (data-duration) is 0.40s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "22.5",
+          "data-width": "1920",
+          "data-height": "1080"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-d3\" is 0.01s but its slot (data-duration) is 0.40s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "22.5",
+          "data-width": "1920",
+          "data-height": "1080"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-chip\" is 0.01s but its slot (data-duration) is 0.40s — the slot is shortened to the media length when rendered. Set data-duration to ~0.01s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "22.5",
+          "data-width": "1920",
+          "data-height": "1080"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      },
+      {
+        "code": "clip_media_fit",
+        "severity": "warning",
+        "message": "Audio \"sfx-logo\" is 0.12s but its slot (data-duration) is 0.45s — the slot is shortened to the media length when rendered. Set data-duration to ~0.12s if that isn't intended.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {
+          "data-composition-id": "main",
+          "data-start": "0",
+          "data-duration": "22.5",
+          "data-width": "1920",
+          "data-height": "1080"
+        },
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        "time": 0
+      }
+    ]
+  },
+  "layout": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "duration": 22.5,
+    "samples": [
+      1.25,
+      3.75,
+      6.25,
+      8.75,
+      11.25,
+      13.75,
+      16.25,
+      18.75,
+      21.25
+    ],
+    "transitionSamples": [],
+    "transitionSamplesDropped": 0,
+    "tolerance": 2,
+    "totalIssueCount": 0,
+    "truncated": false,
+    "faceCheck": {
+      "ran": true,
+      "candidates": 0,
+      "faces": 0
+    }
+  },
+  "motion": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [],
+    "enabled": false,
+    "samples": 0
+  },
+  "contrast": {
+    "ok": false,
+    "errorCount": 1,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "contrast_aa_failure",
+        "severity": "error",
+        "message": "Contrast is 4.14:1; WCAG AA requires 4.5:1.",
+        "text": "Detailed",
+        "fg": "rgb(232,55,8)",
+        "bg": "rgb(24,26,29)",
+        "ratio": 4.14,
+        "requiredRatio": 4.5,
+        "suggestedColor": "rgb(234,72,29)",
+        "large": false,
+        "selector": "#prompt-live",
+        "dataAttributes": {},
+        "sourceFile": "compositions/prompt.html",
+        "bbox": {
+          "x": 1424.1875,
+          "y": 172,
+          "width": 76.8125,
+          "height": 21
+        },
+        "time": 6.25,
+        "times": [
+          6.25,
+          11.25
+        ]
+      }
+    ],
+    "enabled": true,
+    "samples": [
+      1.25,
+      6.25,
+      11.25,
+      16.25,
+      21.25
+    ],
+    "checked": 29,
+    "passed": 27
+  },
+  "craft": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 3,
+    "infoCount": 0,
+    "findings": [
+      {
+        "code": "first_frame_empty",
+        "severity": "warning",
+        "message": "Frame 0 shows only the background, and the first frame is the thumbnail on social players: have the title or key image already on screen at 0 s instead of entering from nothing; see references/review.md.",
+        "selector": "[data-composition-id]",
+        "dataAttributes": {},
+        "sourceFile": "index.html",
+        "bbox": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0
+        },
+        "time": 0
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 9 text elements stay under it for 0.5 s or more, the smallest \"Role\" at 14 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Role",
+        "selector": "#row-role-inner > div:nth-of-type(1)",
+        "dataAttributes": {},
+        "sourceFile": "compositions/prompt.html",
+        "bbox": {
+          "x": 442,
+          "y": 348.5,
+          "width": 36.97,
+          "height": 18
+        },
+        "time": 8.75,
+        "times": [
+          5.875,
+          5.875,
+          5.875,
+          8.75,
+          8.75,
+          9.5,
+          9.5,
+          10.25,
+          10.25
+        ],
+        "fontPx": 14,
+        "floorPx": 28,
+        "seconds": 3.375,
+        "elements": [
+          {
+            "selector": "#row-role-inner > div:nth-of-type(1)",
+            "text": "Role",
+            "fontPx": 14,
+            "time": 8.75,
+            "seconds": 3.375
+          },
+          {
+            "selector": "#row-task-inner > div:nth-of-type(1)",
+            "text": "Task",
+            "fontPx": 14,
+            "time": 9.5,
+            "seconds": 2.625
+          },
+          {
+            "selector": "#row-constraint-inner > div:nth-of-type(1)",
+            "text": "Constraint",
+            "fontPx": 14,
+            "time": 10.25,
+            "seconds": 1.875
+          },
+          {
+            "selector": "#prompt-live",
+            "text": "Detailed",
+            "fontPx": 16,
+            "time": 5.875,
+            "seconds": 6.375
+          },
+          {
+            "selector": "#prompt-kicker",
+            "text": "Rough input",
+            "fontPx": 16,
+            "time": 5.875,
+            "seconds": 6.375
+          },
+          {
+            "selector": "#prompt-bar > span:nth-of-type(1)",
+            "text": "Prompt Studio",
+            "fontPx": 20,
+            "time": 5.875,
+            "seconds": 6.375
+          },
+          {
+            "selector": "#row-role-inner > div:nth-of-type(2)",
+            "text": "Senior Product Designer & UX Writer",
+            "fontPx": 24,
+            "time": 8.75,
+            "seconds": 3.375
+          },
+          {
+            "selector": "#row-task-inner > div:nth-of-type(2)",
+            "text": "One primary action per step",
+            "fontPx": 24,
+            "time": 9.5,
+            "seconds": 2.625
+          },
+          {
+            "selector": "#row-constraint-inner > div:nth-of-type(2)",
+            "text": "Clear empty-state and completion copy",
+            "fontPx": 24,
+            "time": 10.25,
+            "seconds": 1.875
+          }
+        ]
+      },
+      {
+        "code": "text_below_floor",
+        "severity": "warning",
+        "message": "Type floor is 28 px (2.6% of the 1080 px short side, what a phone can read) and 12 text elements stay under it for 0.5 s or more, the smallest \"Ready to review\" at 18 px: set reading text to at least 28 px, or put data-layout-ignore on text that is texture rather than reading; see references/look.md.",
+        "text": "Ready to review",
+        "selector": "#diff-chip-inner",
+        "dataAttributes": {},
+        "sourceFile": "compositions/diff.html",
+        "bbox": {
+          "x": 1428.33,
+          "y": 472.5,
+          "width": 138.67,
+          "height": 21
+        },
+        "time": 16.625,
+        "times": [
+          12.75,
+          12.75,
+          12.75,
+          12.75,
+          12.75,
+          13.75,
+          13.75,
+          14.625,
+          14.625,
+          15.5,
+          15.5,
+          16.625
+        ],
+        "fontPx": 18,
+        "floorPx": 28,
+        "seconds": 2.125,
+        "elements": [
+          {
+            "selector": "#diff-chip-inner",
+            "text": "Ready to review",
+            "fontPx": 18,
+            "time": 16.625,
+            "seconds": 2.125
+          },
+          {
+            "selector": "#diff-file",
+            "text": "resources/shop/config.lua",
+            "fontPx": 20,
+            "time": 12.75,
+            "seconds": 6
+          },
+          {
+            "selector": "#diff-sha",
+            "text": "Checkpoint a8f3c12",
+            "fontPx": 20,
+            "time": 12.75,
+            "seconds": 6
+          },
+          {
+            "selector": "#diff-foot > span:nth-of-type(1)",
+            "text": "Files wait for your approval before disk write.",
+            "fontPx": 20,
+            "time": 12.75,
+            "seconds": 6
+          },
+          {
+            "selector": "div.diff-line.diff-context > span:nth-of-type(1)",
+            "text": "17",
+            "fontPx": 22,
+            "time": 12.75,
+            "seconds": 6
+          },
+          {
+            "selector": "div.diff-line.diff-context > span:nth-of-type(2)",
+            "text": "Config.WeekendMultiplier = true",
+            "fontPx": 22,
+            "time": 12.75,
+            "seconds": 6
+          },
+          {
+            "selector": "#line-old-inner > span:nth-of-type(1)",
+            "text": "18",
+            "fontPx": 22,
+            "time": 13.75,
+            "seconds": 5
+          },
+          {
+            "selector": "#line-old-inner > span:nth-of-type(2)",
+            "text": "local discount = 0",
+            "fontPx": 22,
+            "time": 13.75,
+            "seconds": 5
+          },
+          {
+            "selector": "#line-new-inner > span:nth-of-type(1)",
+            "text": "18",
+            "fontPx": 22,
+            "time": 14.625,
+            "seconds": 4.125
+          },
+          {
+            "selector": "#line-new-inner > span:nth-of-type(2)",
+            "text": "local discount = Config.WeekendMultiplier and 0.2 or 0",
+            "fontPx": 22,
+            "time": 14.625,
+            "seconds": 4.125
+          },
+          {
+            "selector": "#line-note-inner > span:nth-of-type(1)",
+            "text": "19",
+            "fontPx": 22,
+            "time": 15.5,
+            "seconds": 3.25
+          },
+          {
+            "selector": "#line-note-inner > span:nth-of-type(2)",
+            "text": "-- verified against fxmanifest.lua",
+            "fontPx": 22,
+            "time": 15.5,
+            "seconds": 3.25
+          }
+        ]
+      }
+    ],
+    "enabled": true,
+    "step": 0.125,
+    "samples": 180
+  },
+  "audio": {
+    "ok": true,
+    "errorCount": 0,
+    "warningCount": 0,
+    "infoCount": 0,
+    "findings": []
+  },
+  "hdr": {
+    "autoPromotion": null,
+    "inspection": "available"
+  },
+  "snapshots": {
+    "enabled": false,
+    "files": [],
+    "times": [],
+    "findingFiles": []
+  }
+}

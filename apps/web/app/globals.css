@@ -171,7 +171,7 @@ a {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0.625rem 1.125rem;
   border: 1px solid #E83708;
   border-radius: 6px;
@@ -195,7 +195,7 @@ a {
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0.625rem 1.125rem;
   border: 1px solid #2A2E35;
   border-radius: 6px;

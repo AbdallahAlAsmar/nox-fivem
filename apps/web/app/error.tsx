@@ -30,13 +30,13 @@ export default function ErrorBoundary({
           <button
             type="button"
             onClick={() => reset()}
-            className="inline-flex min-h-[40px] items-center justify-center rounded-[6px] bg-[#E83708] px-5 py-2.5 font-sans text-xs font-semibold text-[#0B0C0E] hover:bg-[#d43106] transition-colors"
+            className="inline-flex min-h-11 items-center justify-center rounded-[6px] bg-[#E83708] px-5 py-2.5 font-sans text-xs font-semibold text-[#0B0C0E] hover:bg-[#d43106] transition-colors"
           >
             Try again
           </button>
           <Link
             href="/"
-            className="inline-flex min-h-[40px] items-center justify-center rounded-[6px] border border-[#414548] bg-[#181A1D] px-4 py-2.5 font-sans text-xs font-medium text-[#F4F1E9] hover:border-[#9E988E] transition-colors"
+            className="inline-flex min-h-11 items-center justify-center rounded-[6px] border border-[#414548] bg-[#181A1D] px-4 py-2.5 font-sans text-xs font-medium text-[#F4F1E9] hover:border-[#9E988E] transition-colors"
           >
             Back home
           </Link>

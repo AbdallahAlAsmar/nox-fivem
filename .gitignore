@@ -40,6 +40,7 @@ Thumbs.db
 
 # Tauri
 apps/*/src-tauri/target/
+apps/rust-desktop/target/
 
 # Next.js
 apps/web/.next/

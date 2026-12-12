@@ -146,7 +146,7 @@ const SECTIONS = [
       },
       {
         title: 'POST /api/resources/installs/:id/rollback',
-        body: 'Initiates rollback of an installed resource. Returns confirmation with new status.',
+        body: 'Not available yet. The resource installer is not implemented, so this route returns HTTP 501. Use Dashboard → Changes to restore an applied file change.',
       },
     ],
   },
@@ -188,7 +188,7 @@ const SECTIONS = [
       },
       {
         title: 'Rolling Back',
-        body: 'If a resource causes issues, go to Install History and click Rollback. The rollback restores the server to its state before the resource was installed.',
+        body: 'Resource installation and rollback are not available yet. Applied file changes can be restored from Dashboard → Changes when the connected agent confirms the workspace still matches the saved checkpoint.',
       },
       {
         title: 'Popular Resources',

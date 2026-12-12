@@ -1,6 +1,4 @@
 import BrandTicker from '@/components/landing/BrandTicker';
-import Features from '@/components/landing/Features';
-import GetStarted from '@/components/landing/GetStarted';
 import Hero from '@/components/landing/Hero';
 import LandingFooter from '@/components/landing/LandingFooter';
 import LandingNav from '@/components/landing/LandingNav';
@@ -16,8 +14,6 @@ export default function LandingPage() {
         <BrandTicker />
         <Projects />
         <ScrollStudio />
-        <Features />
-        <GetStarted />
       </main>
       <LandingFooter />
     </div>
