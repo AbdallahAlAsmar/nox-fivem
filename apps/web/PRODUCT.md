@@ -54,7 +54,7 @@ Success means builders ship accurate changes without breaking live servers or ge
 
 ## Evidence on Hand
 
-- Brand icon and raster/SVG artwork in `apps/web/public/brand/` (`13_Desktop_App_Icon.png`, `noxes-wordmark.svg`, etc.) and master brand exports in `../Noxes-Studio/NOXES-Brand-Exports/`.
+- Brand icon and approved Worlds in Motion raster artwork in `apps/web/public/brand/` (`13_Desktop_App_Icon.png`, `noxes-wordmark-vermilion.png`, etc.) and master brand exports in `../Noxes-Studio/NOXES-Brand-Exports/`.
 - Live interactive Prompt Studio (`/prompt`) and FiveM server workspace (`/dashboard`) implementations.
 - Real first-party analytics and user feedback stored in PostgreSQL (`analytics_events`, `user_feedback`).
 - **Absences:** No external customer testimonials, press quotes, or third-party case studies exist; do not fabricate any.

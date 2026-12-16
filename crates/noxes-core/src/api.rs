@@ -1,0 +1,379 @@
+//! Async HTTP client for the NOXES Cloud Orchestrator (`https://api.noxes.dev`).
+//!
+//! Uses the user's Clerk JWT (`Authorization: Bearer <auth_token>`) separately
+//! from the WS agent device pairing token (`session_token`).
+
+use serde::{Deserialize, Serialize};
+use std::time::Duration;
+
+#[derive(Debug, Clone)]
+pub struct ApiError {
+    pub status: Option<u16>,
+    pub message: String,
+}
+
+impl std::fmt::Display for ApiError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.message)
+    }
+}
+
+impl std::error::Error for ApiError {}
+
+impl ApiError {
+    pub fn is_unauthorized(&self) -> bool {
+        self.status == Some(401)
+    }
+
+    pub fn is_payment_required(&self) -> bool {
+        self.status == Some(402)
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteServer {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub framework: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub resource_count: u64,
+    #[serde(default)]
+    pub has_agent: bool,
+    #[serde(default)]
+    pub player_count: u64,
+    #[serde(default)]
+    pub max_players: u64,
+    #[serde(default)]
+    pub fps: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedServerConnect {
+    pub server_id: String,
+    pub agent_device_id: String,
+    #[serde(default)]
+    pub ws_url: String,
+    pub session_token: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CreatedServer {
+    pub server: CreatedServerMeta,
+    pub connect: CreatedServerConnect,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CreatedServerMeta {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionTokenResponse {
+    pub server_id: String,
+    pub agent_device_id: String,
+    pub session_token: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatThread {
+    pub id: String,
+    #[serde(default)]
+    pub server_id: String,
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub status: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatMessageDto {
+    #[serde(default)]
+    pub id: String,
+    pub role: String,
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChatResponse {
+    pub thread_id: String,
+    pub response: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteChange {
+    pub id: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub git_commit_sha: Option<String>,
+    #[serde(default)]
+    pub diff: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemotePlayer {
+    #[serde(default)]
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub player_id: String,
+    #[serde(default)]
+    pub is_banned: bool,
+    #[serde(default)]
+    pub ban_reason: Option<String>,
+}
+
+#[derive(Serialize)]
+struct CreateServerBody<'a> {
+    name: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    directory: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+struct CreateThreadBody<'a> {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    title: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+struct ChatBody<'a> {
+    message: &'a str,
+}
+
+fn normalize_api_base(base_url: &str) -> Result<String, ApiError> {
+    let base = base_url.trim().trim_end_matches('/');
+    let is_https = base.starts_with("https://");
+    let is_loopback = base.starts_with("http://127.0.0.1") || base.starts_with("http://localhost");
+    if !is_https && !is_loopback {
+        return Err(ApiError {
+            status: None,
+            message: "Orchestrator URL must use https:// (plain http:// allowed only on loopback)."
+                .into(),
+        });
+    }
+    Ok(base.to_string())
+}
+
+fn http_client(timeout_secs: u64) -> Result<reqwest::Client, ApiError> {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(timeout_secs))
+        .build()
+        .map_err(|e| ApiError {
+            status: None,
+            message: format!("HTTP client error: {e}"),
+        })
+}
+
+async fn check_response<T: for<'de> Deserialize<'de>>(res: reqwest::Response) -> Result<T, ApiError> {
+    let status = res.status();
+    if !status.is_success() {
+        let code = status.as_u16();
+        let body = res.text().await.unwrap_or_default();
+        let detail = serde_json::from_str::<serde_json::Value>(&body)
+            .ok()
+            .and_then(|v| {
+                v.get("error")
+                    .or_else(|| v.get("message"))
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string())
+            })
+            .unwrap_or_else(|| {
+                if body.trim().is_empty() {
+                    status.canonical_reason().unwrap_or("Request failed").to_string()
+                } else {
+                    body.chars().take(240).collect()
+                }
+            });
+        let message = match code {
+            401 => "Your session expired or was rejected (401). Sign in again under Account.".into(),
+            402 => format!("Monthly usage limit reached (402): {detail}"),
+            _ => format!("Cloud API error ({code}): {detail}"),
+        };
+        return Err(ApiError {
+            status: Some(code),
+            message,
+        });
+    }
+    res.json::<T>().await.map_err(|e| ApiError {
+        status: None,
+        message: format!("Invalid JSON response from Cloud API: {e}"),
+    })
+}
+
+pub async fn list_servers(base_url: &str, token: &str) -> Result<Vec<RemoteServer>, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(20)?
+        .get(format!("{base}/api/servers"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn create_server(
+    base_url: &str,
+    token: &str,
+    name: &str,
+    directory: Option<&str>,
+) -> Result<CreatedServer, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(20)?
+        .post(format!("{base}/api/servers"))
+        .bearer_auth(token.trim())
+        .json(&CreateServerBody { name, directory })
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn mint_session_token(
+    base_url: &str,
+    token: &str,
+    server_id: &str,
+) -> Result<SessionTokenResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(20)?
+        .post(format!("{base}/api/servers/{server_id}/session-token"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn list_threads(
+    base_url: &str,
+    token: &str,
+    server_id: &str,
+) -> Result<Vec<ChatThread>, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(20)?
+        .get(format!("{base}/api/servers/{server_id}/threads"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn create_thread(
+    base_url: &str,
+    token: &str,
+    server_id: &str,
+    title: Option<&str>,
+) -> Result<ChatThread, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(20)?
+        .post(format!("{base}/api/servers/{server_id}/threads"))
+        .bearer_auth(token.trim())
+        .json(&CreateThreadBody { title })
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn get_thread_messages(
+    base_url: &str,
+    token: &str,
+    thread_id: &str,
+) -> Result<Vec<ChatMessageDto>, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(20)?
+        .get(format!("{base}/api/threads/{thread_id}/messages"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn send_chat_message(
+    base_url: &str,
+    token: &str,
+    thread_id: &str,
+    message: &str,
+) -> Result<ChatResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(120)?
+        .post(format!("{base}/api/threads/{thread_id}/chat"))
+        .bearer_auth(token.trim())
+        .json(&ChatBody { message })
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn list_changes(
+    base_url: &str,
+    token: &str,
+    server_id: &str,
+) -> Result<Vec<RemoteChange>, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(20)?
+        .get(format!("{base}/api/servers/{server_id}/changes"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn list_players(
+    base_url: &str,
+    token: &str,
+    server_id: &str,
+) -> Result<Vec<RemotePlayer>, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(20)?
+        .get(format!("{base}/api/servers/{server_id}/players"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+fn net_err(e: reqwest::Error) -> ApiError {
+    ApiError {
+        status: None,
+        message: if e.is_timeout() {
+            "Cloud request timed out — the orchestrator may still be running a tool loop.".into()
+        } else {
+            format!("Network error reaching Noxes Cloud: {e}")
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_plain_http_for_remote_hosts() {
+        assert!(normalize_api_base("https://api.noxes.dev/").is_ok());
+        assert!(normalize_api_base("http://127.0.0.1:3001").is_ok());
+        assert!(normalize_api_base("http://api.noxes.dev").is_err());
+    }
+}

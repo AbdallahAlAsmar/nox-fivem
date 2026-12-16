@@ -1,0 +1,312 @@
+//! Flagship Studio Chat view — spacious centered workbench with real Noxes
+//! Cloud Orchestrator messaging, starter prompts, slash chips, and inline auth.
+
+use crate::icons::{self, Icon};
+use crate::theme;
+use crate::widgets;
+use crate::{ChatEntry, ChatRole, Message, Page};
+use iced::font::Weight;
+use iced::widget::image as img_widget;
+use iced::widget::{button, column, container, row, scrollable, text, text_input, Space};
+use iced::{Alignment, Element, Length};
+
+const STARTERS: &[(&str, &str)] = &[
+    (
+        "Build a resource + 3D props",
+        "Design a complete QBCore weed growing script with ox_inventory items and Blender prop specs for each growth stage.",
+    ),
+    (
+        "Audit server resources",
+        "/verify",
+    ),
+    (
+        "Original tactical SMG spec",
+        "Design an original tactical SMG weapon resource for FiveM (inspired by compact stamped-steel SMGs, original geometry) with recoil config and ox_inventory item.",
+    ),
+    (
+        "Inspect local tools",
+        "/caps",
+    ),
+];
+
+pub struct ChatProps<'a> {
+    pub messages: &'a [ChatEntry],
+    pub draft: &'a str,
+    pub sending: bool,
+    pub signed_in: bool,
+    pub auth_email: Option<&'a str>,
+    pub cloud_server_label: Option<&'a str>,
+}
+
+pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
+    let mut header_row = row![
+        widgets::page_header(
+            "Chat",
+            "Build FiveM scripts, run verification checks, or generate 3D asset specs with Noxes Cloud.",
+        ),
+        Space::new().width(Length::Fill),
+    ]
+    .align_y(Alignment::Center);
+
+    if p.signed_in {
+        let label = p.cloud_server_label.unwrap_or("Cloud thread ready");
+        header_row = header_row.push(
+            row![
+                widgets::status_badge(label, theme::SUCCESS, theme::TEXT_BODY),
+                button(text("New chat").size(12).color(theme::TEXT_SECONDARY))
+                    .on_press(Message::NewChatThread)
+                    .padding([6, 10])
+                    .style(|_, s| theme::btn_chip(s)),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+        );
+    }
+
+    let mut thread_col = column![].spacing(18).width(Length::Fill);
+
+    if !p.signed_in {
+        thread_col = thread_col.push(widgets::inline_banner(
+            "Not signed in — Cloud AI chat requires your NOXES account. Local commands (/caps, /verify, /assets) work offline.",
+            theme::SURFACE,
+            theme::BORDER_STRONG,
+            theme::TEXT_BODY,
+            Some(("Sign in", Message::Navigate(Page::Account))),
+        ));
+    }
+
+    if p.messages.is_empty() {
+        let mut grid = column![].spacing(10);
+        for pair in STARTERS.chunks(2) {
+            let mut r = row![].spacing(10).width(Length::Fill);
+            for (title, prompt) in pair {
+                let prompt_owned = (*prompt).to_string();
+                let title_owned = (*title).to_string();
+                let preview = if prompt.starts_with('/') {
+                    format!("Run {prompt}")
+                } else {
+                    prompt.chars().take(68).collect::<String>() + "…"
+                };
+                r = r.push(
+                    button(
+                        column![
+                            text(title_owned)
+                                .size(13)
+                                .font(theme::sans(Weight::Medium))
+                                .color(theme::TEXT),
+                            text(preview).size(12).color(theme::TEXT_MUTED),
+                        ]
+                        .spacing(4)
+                        .width(Length::Fill),
+                    )
+                    .on_press(Message::ChatQuickPrompt(prompt_owned))
+                    .padding([12, 14])
+                    .width(Length::Fill)
+                    .style(|_, s| theme::btn_row(s, false)),
+                );
+            }
+            grid = grid.push(r);
+        }
+
+        thread_col = thread_col.push(
+            column![
+                Space::new().height(Length::Fixed(18.0)),
+                row![
+                    img_widget(img_widget::Handle::from_bytes(theme::NOXES_APP_ICON.to_vec()))
+                        .width(Length::Fixed(28.0))
+                        .height(Length::Fixed(28.0)),
+                    text("Start a session")
+                        .size(16)
+                        .font(theme::sans(Weight::Medium))
+                        .color(theme::TEXT),
+                ]
+                .spacing(10)
+                .align_y(Alignment::Center),
+                text(
+                    p.auth_email
+                        .map(|e| format!("Signed in as {e}. Pick a starter or describe what you want to ship."))
+                        .unwrap_or_else(|| "Pick a local command or sign in to message Noxes Cloud.".into()),
+                )
+                .size(13)
+                .color(theme::TEXT_SECONDARY),
+                Space::new().height(Length::Fixed(6.0)),
+                grid,
+            ]
+            .spacing(10)
+            .width(Length::Fill),
+        );
+    } else {
+        for entry in p.messages {
+            thread_col = thread_col.push(message_row(entry));
+        }
+        if p.sending {
+            thread_col = thread_col.push(
+                row![
+                    container(Space::new())
+                        .width(Length::Fixed(7.0))
+                        .height(Length::Fixed(7.0))
+                        .style(|_| theme::dot(theme::ACCENT)),
+                    text("NOXES Cloud is thinking and running tools…")
+                        .size(12)
+                        .font(theme::mono(Weight::Normal))
+                        .color(theme::TEXT_SECONDARY),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            );
+        }
+    }
+
+    let chips = ["/caps", "/verify", "/assets", "/help", "/clear"]
+        .iter()
+        .fold(row![].spacing(6), |r, cmd| {
+            r.push(
+                button(
+                    text(*cmd)
+                        .size(11)
+                        .font(theme::mono(Weight::Normal))
+                        .color(theme::TEXT_SECONDARY),
+                )
+                .on_press(Message::ChatQuickPrompt((*cmd).to_string()))
+                .padding([5, 10])
+                .style(|_, s| theme::btn_chip(s)),
+            )
+        });
+
+    let send_enabled = !p.sending && !p.draft.trim().is_empty();
+    let mut send_btn = button(
+        row![
+            icons::render(
+                Icon::Send,
+                if send_enabled {
+                    theme::CANVAS
+                } else {
+                    theme::TEXT_MUTED
+                },
+                14.0
+            ),
+            text(if p.sending { "Sending" } else { "Send" })
+                .size(13)
+                .font(theme::sans(Weight::Medium))
+                .color(if send_enabled {
+                    theme::CANVAS
+                } else {
+                    theme::TEXT_MUTED
+                }),
+        ]
+        .spacing(7)
+        .align_y(Alignment::Center),
+    )
+    .padding([9, 14])
+    .style(|_, s| theme::btn_primary(s));
+    if send_enabled {
+        send_btn = send_btn.on_press(Message::ChatSend);
+    }
+
+    let composer = container(
+        row![
+            text_input(
+                "Ask Noxes to write code, verify resources, or design 3D assets…",
+                p.draft
+            )
+            .on_input(Message::ChatDraftChanged)
+            .on_submit(Message::ChatSend)
+            .padding([8, 6])
+            .size(14)
+            .font(theme::sans(Weight::Normal))
+            .style(theme::composer_input_style)
+            .width(Length::Fill),
+            send_btn,
+        ]
+        .spacing(10)
+        .align_y(Alignment::Center),
+    )
+    .padding([8, 10])
+    .width(Length::Fill)
+    .style(|_| theme::card_border(theme::SURFACE, theme::BORDER_STRONG, 10.0));
+
+    let body = column![
+        container(header_row)
+            .width(Length::Fill)
+            .padding([0, 0]),
+        scrollable(container(thread_col).padding([8, 4]).width(Length::Fill))
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .style(theme::scroll_style),
+        column![chips, composer].spacing(10).width(Length::Fill),
+    ]
+    .spacing(16)
+    .max_width(840)
+    .width(Length::Fill)
+    .height(Length::Fill);
+
+    container(
+        container(body)
+            .center_x(Length::Fill)
+            .width(Length::Fill)
+            .height(Length::Fill),
+    )
+    .padding([24, 32])
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .style(|_| theme::flat(theme::CANVAS))
+    .into()
+}
+
+fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
+    match entry.role {
+        ChatRole::User => row![
+            Space::new().width(Length::FillPortion(2)),
+            container(
+                text(entry.body.clone())
+                    .size(14)
+                    .font(theme::sans(Weight::Normal))
+                    .color(theme::TEXT),
+            )
+            .padding([11, 15])
+            .max_width(560)
+            .style(|_| theme::card(theme::ELEVATED, 10.0)),
+        ]
+        .width(Length::Fill)
+        .into(),
+        ChatRole::Assistant => {
+            let hdr = row![
+                img_widget(img_widget::Handle::from_bytes(theme::NOXES_APP_ICON.to_vec()))
+                    .width(Length::Fixed(18.0))
+                    .height(Length::Fixed(18.0)),
+                text(entry.sender.clone())
+                    .size(11)
+                    .font(theme::mono(Weight::Medium))
+                    .color(theme::TEXT_SECONDARY),
+            ]
+            .spacing(7)
+            .align_y(Alignment::Center);
+
+            column![
+                hdr,
+                text(entry.body.clone())
+                    .size(14)
+                    .font(theme::sans(Weight::Normal))
+                    .color(theme::TEXT_BODY),
+            ]
+            .spacing(6)
+            .width(Length::Fill)
+            .into()
+        }
+        ChatRole::System => container(
+            row![
+                icons::render(Icon::Alert, theme::WARNING, 14.0),
+                text(entry.body.clone())
+                    .size(12)
+                    .font(theme::mono(Weight::Normal))
+                    .color(theme::TEXT_SECONDARY),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center),
+        )
+        .padding([9, 12])
+        .width(Length::Fill)
+        .style(|_| theme::card(theme::SURFACE, 6.0))
+        .into(),
+    }
+}

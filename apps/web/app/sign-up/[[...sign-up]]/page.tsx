@@ -6,11 +6,9 @@ export default function SignUpPage() {
       <div className="w-full max-w-md">
         {/* Logo */}
         <div className="text-center mb-8">
-          <div className="flex items-center justify-center gap-2 font-mono mb-3">
-            <img src="/brand/noxes-symbol.svg" alt="NOXES" className="w-7 h-7" />
-            <span className="text-[#F4F1E9] font-display font-extrabold text-2xl tracking-[0.2em]">
-              NOXES<span className="text-[#E83708]">.</span>
-            </span>
+          <div className="flex items-center justify-center gap-3 mb-3">
+            <img src="/brand/13_Desktop_App_Icon.png" alt="NOXES" className="w-7 h-7 rounded-[4px] object-cover" />
+            <img src="/brand/noxes-wordmark-vermilion.png" alt="NOXES" className="h-6 w-auto" />
           </div>
           <h1 className="font-sans text-xs uppercase tracking-[0.2em] text-[#68665F]">
             Create your account · Worlds in Motion
@@ -18,8 +16,8 @@ export default function SignUpPage() {
         </div>
 
         <SignUp
-          afterSignInUrl="/dashboard"
-          afterSignUpUrl="/dashboard"
+          fallbackRedirectUrl="/dashboard"
+          signInFallbackRedirectUrl="/dashboard"
           appearance={{
             elements: {
               root: 'w-full',

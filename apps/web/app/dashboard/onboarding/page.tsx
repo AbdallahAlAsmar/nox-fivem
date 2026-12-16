@@ -136,7 +136,7 @@ export default function OnboardingPage() {
         >
           {/* Logo */}
           <div className="flex items-center justify-center gap-0 mb-10">
-                      <img src="/brand/noxes-wordmark.svg" alt="NOXES" className="h-10 w-auto" />
+                      <img src="/brand/noxes-wordmark-vermilion.png" alt="NOXES" className="h-8 w-auto" />
                     </div>
 
           {/* Steps indicator */}

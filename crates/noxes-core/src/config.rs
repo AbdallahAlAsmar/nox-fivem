@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const DEFAULT_ORCHESTRATOR_URL: &str = "https://api.noxes.dev";
+pub const DEFAULT_WEB_URL: &str = "https://www.noxes.dev";
 pub const PROTOCOL_VERSION_V1: &str = "2026-08-12.v1";
 pub const STUDIO_PROTOCOL_VERSION_V2: &str = "2026-12.v2";
 
@@ -26,6 +27,18 @@ impl Default for ComputePreference {
 pub struct NoxesConfig {
     #[serde(default = "default_orchestrator_url")]
     pub orchestrator_url: String,
+    #[serde(default = "default_web_url")]
+    pub web_url: String,
+    /// Clerk user JWT used for HTTP API calls (servers, threads, chat, changes).
+    #[serde(default)]
+    pub auth_token: Option<String>,
+    #[serde(default)]
+    pub auth_email: Option<String>,
+    /// Cloud server ID backing the desktop Chat workbench.
+    #[serde(default)]
+    pub cloud_server_id: Option<String>,
+    #[serde(default)]
+    pub active_thread_id: Option<String>,
     #[serde(default)]
     pub server_directory: String,
     #[serde(default)]
@@ -54,6 +67,10 @@ fn default_orchestrator_url() -> String {
     DEFAULT_ORCHESTRATOR_URL.to_string()
 }
 
+fn default_web_url() -> String {
+    DEFAULT_WEB_URL.to_string()
+}
+
 fn default_true() -> bool {
     true
 }
@@ -62,6 +79,11 @@ impl Default for NoxesConfig {
     fn default() -> Self {
         Self {
             orchestrator_url: default_orchestrator_url(),
+            web_url: default_web_url(),
+            auth_token: None,
+            auth_email: None,
+            cloud_server_id: None,
+            active_thread_id: None,
             server_directory: String::new(),
             server_id: None,
             agent_device_id: String::new(),
@@ -98,6 +120,12 @@ pub fn load_config(path: &Path) -> NoxesConfig {
         let trimmed = url.trim();
         if !trimmed.is_empty() {
             cfg.orchestrator_url = trimmed.to_string();
+        }
+    }
+    if let Ok(url) = std::env::var("NOXES_WEB_URL") {
+        let trimmed = url.trim();
+        if !trimmed.is_empty() {
+            cfg.web_url = trimmed.to_string();
         }
     }
     cfg

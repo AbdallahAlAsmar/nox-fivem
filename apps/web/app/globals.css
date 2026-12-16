@@ -15,8 +15,6 @@
   --noxes-border-strong: #68665F;
   --noxes-accent: #E83708;
   --noxes-accent-muted: rgba(232, 55, 8, 0.16);
-  --noxes-citrus: #E83708;
-  --noxes-citrus-muted: rgba(232, 55, 8, 0.16);
   --noxes-font-display: var(--font-display, 'Barlow Condensed', sans-serif);
   --noxes-font-body: var(--font-sans, 'Inter', sans-serif);
   --noxes-font-mono: var(--font-mono, 'JetBrains Mono', monospace);
