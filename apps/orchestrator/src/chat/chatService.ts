@@ -3,8 +3,63 @@ import type { AgentGateway } from '../ws/agentGateway';
 import { streamChat, chatModel, type ChatContext } from '../claude/session';
 import { estimateCostUsd } from '../claude/pricing';
 import { sanitizeRelativePath } from '../http/pathGuard';
+import {
+  analyzeServerContracts,
+  checkResourceDependencies,
+  isVerifiableFile,
+  verifyFileSet,
+} from '../verify/verifyService';
+import {
+  runLogicSandbox,
+  verifyNuiRuntime,
+  type SandboxMode,
+} from '../sandbox/sandboxService';
+import {
+  checkAssetBudgets,
+  runBlenderAssetJob,
+  WEED_PACK_PRESET,
+  type AssetJobItem,
+} from '../assets/assetPipeline';
+import { buildWeedFeatureBundle, LocalAssetLibrary } from '../bundles/bundleEngine';
+import {
+  parseYmapXml,
+  syncEntitiesToLuaConfig,
+  validateMapPlacements,
+} from '../maps/mapSync';
+import { buildVehiclePack, buildWeaponPack } from '../assets/weaponVehiclePipeline';
+import { inspectBinaryWithRea } from '../analysis/reaAdapter';
+import {
+  translateFrameworkCode,
+  type FrameworkName,
+} from '../translate/frameworkTranslator';
+import { evaluateResmonGate } from '../perf/resmonGate';
 
 export const MAX_TOOL_ITERATIONS = 10;
+const MAX_IDENTICAL_VERIFY_FAILURES = 2;
+const CLOUD_TOOLS = new Set([
+  'verify_proposed_files',
+  'analyze_server_contracts',
+  'check_resource_dependencies',
+  'run_logic_sandbox',
+  'verify_nui_runtime',
+  'generate_prop_assets',
+  'check_asset_budget',
+  'build_feature_bundle',
+  'sync_codewalker_ymap',
+  'search_asset_library',
+  'build_weapon_skin_pack',
+  'build_custom_weapon_pack',
+  'build_vehicle_pack',
+  'inspect_binary_with_rea',
+  'translate_framework_code',
+  'evaluate_resmon_gate',
+]);
+
+function effectiveMaxIterations(): number {
+  const parsed = Number(process.env.NOXES_MAX_TOOL_ITERATIONS);
+  if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 50) return parsed;
+  return MAX_TOOL_ITERATIONS;
+}
 const HISTORY_WINDOW = 30;
 
 /**
@@ -167,11 +222,14 @@ export async function handleChatMessage(
   try {
     let currentTurnMessages: any[] = [{ role: 'user', content: userMessage }];
     let iterations = 0;
+    let lastErrorSignature: string | null = null;
+    let repeatedErrorCount = 0;
+    const maxIterations = effectiveMaxIterations();
 
     while (true) {
       // Hard stop for runaway tool loops — without it a model that keeps
       // requesting tools would loop (and spend) indefinitely.
-      if (++iterations > MAX_TOOL_ITERATIONS) {
+      if (++iterations > maxIterations) {
         const limitMsg = 'Reached tool-call limit for this turn.';
         onStream({ type: 'text', content: `\n\n${limitMsg}` });
         await prisma.chatMessage.create({
@@ -184,6 +242,7 @@ export async function handleChatMessage(
       const toolCalls: any[] = [];
       let hasToolCalls = false;
       let toolError = false;
+      let cycleDetected = false;
 
       for await (const chunk of streamChat(context, currentTurnMessages)) {
         if (chunk.type === 'text') {
@@ -191,14 +250,45 @@ export async function handleChatMessage(
           onStream({ type: 'text', content: chunk.content, skillUsed: chunk.skillUsed });
         } else if (chunk.type === 'tool_use') {
           hasToolCalls = true;
-          if (!isAgentConnected) {
+          const isCloudTool = CLOUD_TOOLS.has(chunk.toolName ?? '');
+          if (!isCloudTool && !isAgentConnected) {
             onStream({ type: 'error', content: `Agent is not connected for server ${serverId}. Pair your server first to enable file operations.` });
             toolError = true;
             break;
           }
-          const result = await handleToolCall(gateway, serverId, threadId, userId, { orgId: server.orgId }, chunk.toolName!, chunk.toolArgs!);
+          const result = await handleToolCall(
+            gateway,
+            serverId,
+            threadId,
+            userId,
+            { orgId: server.orgId, resources: server.resources },
+            chunk.toolName!,
+            chunk.toolArgs!,
+          );
           toolCalls.push({ id: chunk.toolId || crypto.randomUUID(), name: chunk.toolName, arguments: chunk.toolArgs, result });
           onStream({ type: 'tool_result', content: JSON.stringify(result) });
+
+          // Cycle detection: stop early if the self-healing loop repeats the exact same failing verification signature.
+          const sig =
+            result &&
+            typeof result === 'object' &&
+            (result.status === 'needs_fix' || result.passed === false)
+              ? (result.errorSignature ?? result.verification?.errorSignature ?? null)
+              : null;
+          if (sig) {
+            if (sig === lastErrorSignature) {
+              repeatedErrorCount++;
+              if (repeatedErrorCount >= MAX_IDENTICAL_VERIFY_FAILURES) {
+                cycleDetected = true;
+              }
+            } else {
+              lastErrorSignature = sig;
+              repeatedErrorCount = 1;
+            }
+          } else if (result?.passed === true || result?.status === 'staged') {
+            lastErrorSignature = null;
+            repeatedErrorCount = 0;
+          }
         }
       }
 
@@ -214,6 +304,15 @@ export async function handleChatMessage(
           model: chatModel(),
         },
       });
+
+      if (cycleDetected) {
+        const stopMsg = 'Stopped self-healing loop because verification failed with the same error twice in a row. Review the diagnostics above before retrying.';
+        onStream({ type: 'text', content: `\n\n${stopMsg}` });
+        await prisma.chatMessage.create({
+          data: { threadId, role: 'assistant', content: stopMsg, model: chatModel() },
+        });
+        break;
+      }
 
       if (hasToolCalls) {
         // Save tool results as separate messages so the LLM remembers them
@@ -264,12 +363,118 @@ function toolPath(input: unknown): string | null {
 }
 
 async function handleToolCall(gateway: AgentGateway, serverId: string, threadId: string, userId: string, user: any, toolName: string, args: any): Promise<any> {
-  if (!gateway.isConnected(serverId)) {
+  if (!CLOUD_TOOLS.has(toolName) && !gateway.isConnected(serverId)) {
     return { error: `Agent is not connected for server ${serverId}. Pair your server first to enable file operations.`, toolName, status: 'disconnected' };
   }
 
   // Add argument validation based on tool type
   switch (toolName) {
+    case 'verify_proposed_files': {
+      const files = Array.isArray(args?.files) ? args.files.slice(0, 50) : [];
+      return verifyFileSet(files, { label: typeof args?.label === 'string' ? args.label : 'staged' });
+    }
+    case 'analyze_server_contracts': {
+      return analyzeServerContracts(user.resources ?? []);
+    }
+    case 'check_resource_dependencies': {
+      const deps = Array.isArray(args?.dependencies) ? args.dependencies : [];
+      return checkResourceDependencies(user.resources ?? [], deps);
+    }
+    case 'run_logic_sandbox': {
+      const files = Array.isArray(args?.files) ? args.files.slice(0, 50) : [];
+      const mode: SandboxMode =
+        args?.mode === 'test' || args?.mode === 'fuzz' || args?.mode === 'both'
+          ? args.mode
+          : 'both';
+      return runLogicSandbox(files, mode);
+    }
+    case 'verify_nui_runtime': {
+      const files = Array.isArray(args?.files) ? args.files.slice(0, 50) : [];
+      const webDir = typeof args?.webDir === 'string' ? args.webDir : 'web';
+      return verifyNuiRuntime(files, webDir);
+    }
+    case 'generate_prop_assets': {
+      const packName = typeof args?.packName === 'string' ? args.packName : 'noxes_props';
+      const specs: AssetJobItem[] =
+        args?.preset === 'weed_pack'
+          ? WEED_PACK_PRESET
+          : Array.isArray(args?.assets)
+            ? (args.assets.slice(0, 20) as AssetJobItem[])
+            : WEED_PACK_PRESET;
+      return runBlenderAssetJob(packName, specs);
+    }
+    case 'check_asset_budget': {
+      const budgets = Array.isArray(args?.budgets) ? args.budgets : [];
+      return checkAssetBudgets(budgets);
+    }
+    case 'build_feature_bundle': {
+      return buildWeedFeatureBundle({
+        bundleId: typeof args?.bundleId === 'string' ? args.bundleId : undefined,
+      });
+    }
+    case 'sync_codewalker_ymap': {
+      const xml = typeof args?.ymapXml === 'string' ? args.ymapXml : '';
+      const entities = parseYmapXml(xml);
+      return {
+        entities,
+        validation: validateMapPlacements(entities),
+        luaConfigSnippet: syncEntitiesToLuaConfig(entities),
+      };
+    }
+    case 'search_asset_library': {
+      const library = new LocalAssetLibrary();
+      const query = typeof args?.query === 'string' ? args.query : '';
+      return { results: await library.search(query) };
+    }
+    case 'build_weapon_skin_pack': {
+      return buildWeaponPack({
+        name: String(args?.name ?? 'noxes_skin'),
+        mode: 'skin',
+        skin: typeof args?.skin === 'string' ? args.skin : undefined,
+      });
+    }
+    case 'build_custom_weapon_pack': {
+      return buildWeaponPack({
+        name: String(args?.name ?? 'noxes_rifle'),
+        mode: 'custom_weapon',
+        skin: typeof args?.skin === 'string' ? args.skin : undefined,
+        damage: typeof args?.damage === 'number' ? args.damage : undefined,
+      });
+    }
+    case 'build_vehicle_pack': {
+      return buildVehiclePack({
+        name: String(args?.name ?? 'noxes_coupe'),
+        tier: args?.tier === 'B' ? 'B' : 'A',
+        skin: typeof args?.skin === 'string' ? args.skin : undefined,
+        referenceDescription:
+          typeof args?.referenceDescription === 'string' ? args.referenceDescription : undefined,
+      });
+    }
+    case 'inspect_binary_with_rea': {
+      return inspectBinaryWithRea(
+        String(args?.targetPath ?? ''),
+        typeof args?.intent === 'string' ? args.intent : undefined,
+      );
+    }
+    case 'translate_framework_code': {
+      const from: FrameworkName =
+        args?.from === 'qbcore' || args?.from === 'qbox' ? args.from : 'esx';
+      const to: FrameworkName =
+        args?.to === 'esx' || args?.to === 'qbcore' ? args.to : 'qbox';
+      return translateFrameworkCode({
+        code: String(args?.code ?? ''),
+        filePath: typeof args?.filePath === 'string' ? args.filePath : undefined,
+        from,
+        to,
+      });
+    }
+    case 'evaluate_resmon_gate': {
+      return evaluateResmonGate(
+        args?.before ?? { clientIdleMs: 0, clientPeakMs: 0, serverTickMs: 0 },
+        args?.after ?? { clientIdleMs: 0, clientPeakMs: 0, serverTickMs: 0 },
+        Array.isArray(args?.touchedFiles) ? args.touchedFiles : [],
+      );
+    }
     case 'read_remote_file': {
       const safe = toolPath(args.path);
       if (!safe) return { error: `Unsafe path rejected: ${args.path}`, toolName, status: 'rejected' };
@@ -303,6 +508,26 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
       if (typeof args.newContent !== 'string' || args.newContent.length > 1024 * 1024) { // 1MB limit
         return { error: 'Content too large', toolName, status: 'rejected' };
       }
+      // Gate proposed writes behind static verification so broken syntax,
+      // manifest errors, or client/server boundary leaks bounce back to the
+      // model for self-healing BEFORE reaching human review.
+      const verification = isVerifiableFile(safe)
+        ? await verifyFileSet([{ path: safe, content: args.newContent }], {
+            singleFileGate: true,
+            label: safe,
+          })
+        : null;
+      if (verification && !verification.passed) {
+        return {
+          status: 'needs_fix',
+          path: safe,
+          reason: args.reason,
+          errorSignature: verification.errorSignature,
+          verification,
+          message: 'Verification failed. Fix all error diagnostics and re-verify before proposing this write.',
+        };
+      }
+
       const currentFile = await gateway.sendCommand(serverId, 'fs.read', { path: safe, maxBytes: 102400 }, 30000);
       const change = await prisma.change.create({
         data: {
@@ -321,10 +546,22 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
           serverId,
           userId,
           action: 'change.proposed',
-          metadata: { changeId: change.id, path: safe, reason: args.reason },
+          metadata: {
+            changeId: change.id,
+            path: safe,
+            reason: args.reason,
+            verified: verification?.passed ?? null,
+            verificationSummary: verification?.summary ?? null,
+          },
         },
       });
-      return { changeId: change.id, path: safe, reason: args.reason, status: 'staged' };
+      return {
+        changeId: change.id,
+        path: safe,
+        reason: args.reason,
+        status: 'staged',
+        ...(verification ? { verification } : {}),
+      };
     }
     default:
       throw new Error(`Unknown tool: ${toolName}`);

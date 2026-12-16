@@ -1,0 +1,37 @@
+# Noxes Cloud Blender + Sollumz Worker (Linux, Headless)
+# Builds custom FiveM props, multi-stage plant models, weapon skins, collisions,
+# LODs, 4-angle turntable previews, and 512x512 transparent inventory icons.
+#
+# LICENSING NOTE:
+# - Blender (GPL), Sollumz (GPL), and szio (MIT) are safe for headless Linux builds.
+# - Do NOT bundle Rockstar/GTA V game files or unlicensed dexyfex/CodeWalker binaries.
+# - Direct binary export via Cfx.re PyMateria is Windows-only under a custom license
+#   (https://static.cfx.re/PyMateria-License-Agreement.pdf) — verify commercial
+#   server-side terms before enabling PyMateria on paid cloud workers.
+
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    blender \
+    python3 \
+    python3-pip \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Phase 3 additions:
+# - Pin Sollumz + szio (MIT) versions inside Blender scripts/addons
+# - Add typed headless bpy job runner (props, skins, weapons, vehicles, icons)
+# - Add DDS (DXT1/DXT5 + mipmaps) compressor and <=16 MiB YTD budget guard
+
+# Install MIT-licensed szio for unified CodeWalker XML / asset I/O.
+# PyMateria is intentionally NOT installed in Noxes Cloud containers because
+# Section 2.2 of Cfx.re's PyMateria License Agreement prohibits bundling or
+# making it available as part of a third-party commercial SaaS service.
+RUN pip3 install --no-cache-dir --break-system-packages szio || true
+
+COPY apps/cloud-worker/blender/noxes_asset_worker.py /opt/noxes/blender/noxes_asset_worker.py
+COPY apps/cloud-worker/blender/LOCAL_BINARY_EXPORT.md /opt/noxes/blender/LOCAL_BINARY_EXPORT.md
+
+WORKDIR /jobs
+CMD ["blender", "--version"]

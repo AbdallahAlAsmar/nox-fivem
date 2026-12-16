@@ -30,6 +30,7 @@ vi.mock('@fivem-ai/db', () => {
 const { mockStreamChat } = vi.hoisted(() => ({ mockStreamChat: vi.fn() }));
 vi.mock('./src/claude/session', () => ({
   streamChat: (...args: unknown[]) => mockStreamChat(...args),
+  chatModel: () => 'test-model',
 }));
 
 const { assertWithinCostCaps, handleChatMessage, ChatCapError } = await import(

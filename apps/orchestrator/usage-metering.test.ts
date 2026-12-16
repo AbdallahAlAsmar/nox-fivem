@@ -84,7 +84,7 @@ describe('streamChat usage metering', () => {
 
     expect(state.createRequests).toHaveLength(1);
     expect(state.createRequests[0]).toMatchObject({
-      model: 'Noxes AI',
+      model: 'auto',
       stream: true,
       stream_options: { include_usage: true },
     });

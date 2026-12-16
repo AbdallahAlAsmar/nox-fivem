@@ -38,7 +38,8 @@ lerna-debug.log*
 .DS_Store
 Thumbs.db
 
-# Tauri
+# Tauri / Rust workspace
+/target/
 apps/*/src-tauri/target/
 apps/rust-desktop/target/
 
@@ -54,6 +55,7 @@ apps/web/tsconfig.tsbuildinfo
 security-report-*.md
 security_audit.py
 .security-bot.config.json
+.codex-ssh-*.key
 
 # Cache
 .caches/

@@ -1,0 +1,10 @@
+std = "lua54+fivem"
+
+[config]
+unused_variable = { ignore_pattern = "^_" }
+
+[lints]
+empty_if = "warn"
+multiple_statements = "allow"
+shadowing = "allow"
+undefined_variable = "warn"

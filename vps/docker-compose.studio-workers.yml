@@ -1,0 +1,23 @@
+# Dedicated Noxes Cloud Studio Worker Pool (deploy on a >= 8 GB RAM worker node,
+# NOT on the 952 MiB primary API VPS running postgres/omniroute/prayerbot).
+services:
+  cpu-verify:
+    build:
+      context: ..
+      dockerfile: apps/cloud-worker/Dockerfile.cpu-verify
+    restart: unless-stopped
+    mem_limit: 2g
+
+  fxserver-sandbox:
+    build:
+      context: ..
+      dockerfile: apps/cloud-worker/Dockerfile.fxserver-sandbox
+    restart: unless-stopped
+    mem_limit: 3g
+
+  blender-studio:
+    build:
+      context: ..
+      dockerfile: apps/cloud-worker/Dockerfile.blender-studio
+    restart: unless-stopped
+    mem_limit: 4g

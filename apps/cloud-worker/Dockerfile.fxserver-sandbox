@@ -1,0 +1,34 @@
+# Noxes Cloud FXServer Ephemeral Sandbox Worker (Linux)
+# Boots changed resources inside a loopback-only isolated FXServer instance
+# for real smoke boot checks, CfxLua scenario tests, and exploit fuzzing.
+#
+# SECURITY:
+# - Binds strictly to 127.0.0.1 on an ephemeral port (never exposed publicly)
+# - Runs with non-root user and ephemeral /tmp server-data destroyed after job
+# - Never mounts customer production secrets or Rockstar/GTA V game binaries
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    lua5.4 \
+    nodejs \
+    npm \
+    xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# Pin exact FXServer artifact URL at build time via --build-arg FXSERVER_ARTIFACT_URL=...
+ARG FXSERVER_ARTIFACT_URL=""
+RUN if [ -n "$FXSERVER_ARTIFACT_URL" ]; then \
+      mkdir -p /opt/fxserver && \
+      curl -fsSL "$FXSERVER_ARTIFACT_URL" | tar -xJf - -C /opt/fxserver; \
+    fi
+
+COPY apps/cloud-worker/sandbox/cfxlua_harness.lua /opt/noxes/cfxlua_harness.lua
+COPY apps/cloud-worker/sandbox/nui_verify.mjs /opt/noxes/nui_verify.mjs
+
+RUN useradd -m -u 1001 noxes
+USER noxes
+WORKDIR /tmp/sandbox
+
+ENTRYPOINT ["lua5.4", "/opt/noxes/cfxlua_harness.lua"]

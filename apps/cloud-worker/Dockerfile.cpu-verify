@@ -1,0 +1,29 @@
+# Noxes Cloud CPU Verify Worker (Linux)
+# Compiles and verifies CfxLua, fxmanifest, streaming budgets, TS/NUI, and SQL
+# without requiring end users to install any local dev tools.
+
+FROM rust:1.83-slim AS rust-builder
+WORKDIR /src
+COPY Cargo.toml Cargo.lock* ./
+COPY crates/noxes-core ./crates/noxes-core
+RUN cargo build --release --manifest-path crates/noxes-core/Cargo.toml --bin noxes-verify
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    git \
+    lua5.4 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=rust-builder /src/target/release/noxes-verify /usr/local/bin/noxes-verify
+COPY apps/cloud-worker/selene.toml /etc/noxes/selene.toml
+COPY apps/cloud-worker/fivem.yml /etc/noxes/fivem.yml
+
+# Phase 1 additions:
+# - Install pinned Selene release binary
+# - Install pinned lua-language-server + FiveM native definitions
+# - Install Node 20 + Playwright Chromium for headless NUI rendering checks
+
+WORKDIR /workspace
+ENTRYPOINT ["/usr/local/bin/noxes-verify"]

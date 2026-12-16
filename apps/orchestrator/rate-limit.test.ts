@@ -57,7 +57,7 @@ const AUTH_USER = {
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  process.env.CLERK_SECRET_KEY = 'sk_test_nothing-real';
+  process.env.CLERK_SECRET_KEY = 'sk_test_0123456789abcdef0123456789';
 
   const { authPlugin } = await import('./src/auth');
   const { registerRoutes } = await import('./src/http/routes');

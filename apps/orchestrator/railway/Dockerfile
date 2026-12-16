@@ -1,7 +1,8 @@
 FROM node:20-slim
 
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     git \
+    lua5.4 \
     python3 \
     make \
     g++ \
@@ -17,6 +18,9 @@ COPY pnpm-workspace.yaml ./
 COPY package.json pnpm-lock.yaml ./
 COPY packages/ ./packages/
 COPY apps/orchestrator/ ./apps/orchestrator/
+COPY apps/cloud-worker/sandbox/cfxlua_harness.lua /opt/noxes/cfxlua_harness.lua
+COPY apps/cloud-worker/selene.toml /etc/noxes/selene.toml
+COPY apps/cloud-worker/fivem.yml /etc/noxes/fivem.yml
 
 # Install ALL deps
 RUN pnpm install --frozen-lockfile

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { cache } from '@fivem-ai/shared/cache';
+import { cache } from '../cache';
 
 export function useCachedData<T>(
   key: string,

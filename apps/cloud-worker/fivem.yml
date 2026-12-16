@@ -1,0 +1,169 @@
+---
+base: lua54
+name: fivem
+globals:
+  # CfxLua / FiveM core globals
+  Citizen:
+    any: true
+  CreateThread:
+    any: true
+  Wait:
+    any: true
+  SetTimeout:
+    any: true
+  RegisterNetEvent:
+    any: true
+  RegisterServerEvent:
+    any: true
+  AddEventHandler:
+    any: true
+  RemoveEventHandler:
+    any: true
+  TriggerEvent:
+    any: true
+  TriggerServerEvent:
+    any: true
+  TriggerClientEvent:
+    any: true
+  TriggerLatentServerEvent:
+    any: true
+  TriggerLatentClientEvent:
+    any: true
+  RegisterCommand:
+    any: true
+  RegisterKeyMapping:
+    any: true
+  RegisterNUICallback:
+    any: true
+  SendNUIMessage:
+    any: true
+  SetNuiFocus:
+    any: true
+  exports:
+    any: true
+  source:
+    any: true
+  Config:
+    any: true
+  Locale:
+    any: true
+  vec2:
+    any: true
+  vec3:
+    any: true
+  vec4:
+    any: true
+  vector2:
+    any: true
+  vector3:
+    any: true
+  vector4:
+    any: true
+  quat:
+    any: true
+  json:
+    any: true
+  msgpack:
+    any: true
+  promise:
+    any: true
+  GlobalState:
+    any: true
+  LocalPlayer:
+    any: true
+  Entity:
+    any: true
+  Player:
+    any: true
+  IsDuplicityVersion:
+    any: true
+  GetCurrentResourceName:
+    any: true
+  GetConvar:
+    any: true
+  GetConvarInt:
+    any: true
+  GetPlayerPed:
+    any: true
+  GetPlayerIdentifierByType:
+    any: true
+  GetPlayerIdentifiers:
+    any: true
+  GetPlayerName:
+    any: true
+  GetEntityCoords:
+    any: true
+  GetEntityHeading:
+    any: true
+  DoesEntityExist:
+    any: true
+  DeleteEntity:
+    any: true
+  CreateObject:
+    any: true
+  CreateObjectNoOffset:
+    any: true
+  RequestModel:
+    any: true
+  HasModelLoaded:
+    any: true
+  SetModelAsNoLongerNeeded:
+    any: true
+  joaat:
+    any: true
+  GetHashKey:
+    any: true
+  # fxmanifest directives
+  fx_version:
+    any: true
+  game:
+    any: true
+  games:
+    any: true
+  author:
+    any: true
+  description:
+    any: true
+  version:
+    any: true
+  lua54:
+    any: true
+  shared_script:
+    any: true
+  shared_scripts:
+    any: true
+  client_script:
+    any: true
+  client_scripts:
+    any: true
+  server_script:
+    any: true
+  server_scripts:
+    any: true
+  ui_page:
+    any: true
+  files:
+    any: true
+  data_file:
+    any: true
+  dependency:
+    any: true
+  dependencies:
+    any: true
+  provide:
+    any: true
+  escrow_ignore:
+    any: true
+  # Popular frameworks & ox ecosystem
+  QBCore:
+    any: true
+  ESX:
+    any: true
+  QBX:
+    any: true
+  lib:
+    any: true
+  cache:
+    any: true
+  MySQL:
+    any: true

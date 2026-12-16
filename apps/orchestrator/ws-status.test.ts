@@ -154,9 +154,8 @@ describe('/ws/status scoping', () => {
     mockVerifyToken.mockReset();
     mockedServerFindMany.mockReset();
     process.env.AUTH_ALLOW_ANON = 'true'; // transitional default
-    // The verifier refuses to run without a configured secret; tests only need
-    // it present, never valid — @clerk/backend is fully mocked.
-    process.env.CLERK_SECRET_KEY = 'sk_test_nothing-real';
+    // Must satisfy isUsableClerkSecret() regex (sk_test_ + 20+ alnum chars).
+    process.env.CLERK_SECRET_KEY = 'sk_test_0123456789abcdef0123456789';
   });
 
   afterEach(() => {

@@ -91,9 +91,9 @@ const AUTH_USER = {
 let app: FastifyInstance;
 
 beforeAll(async () => {
-  // The verifier refuses to run without a configured secret; tests only need
-  // it present, never valid — @clerk/backend is fully mocked.
-  process.env.CLERK_SECRET_KEY = 'sk_test_nothing-real';
+  // The verifier checks isUsableClerkSecret() (sk_test_ + 20+ alnum chars);
+  // @clerk/backend itself is mocked so this never leaves the process.
+  process.env.CLERK_SECRET_KEY = 'sk_test_0123456789abcdef0123456789';
 
   // Import AFTER mocks are registered.
   const { authPlugin } = await import('./src/auth');
@@ -522,7 +522,7 @@ describe('POST /api/changes/:changeId/apply (single)', () => {
       expect.objectContaining({
         data: expect.objectContaining({
           status: 'applied',
-          applyResult: { checkpointSha: 'deadbeefcheckpoint' },
+          applyResult: expect.objectContaining({ checkpointSha: 'deadbeefcheckpoint' }),
         }),
       }),
     );

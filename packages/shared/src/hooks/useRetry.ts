@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { retry, type RetryOptions } from '@fivem-ai/shared/retry';
+import { retry, type RetryOptions } from '../retry';
 
 export function useRetry(options: RetryOptions = {}) {
   const [attempt, setAttempt] = useState(0);

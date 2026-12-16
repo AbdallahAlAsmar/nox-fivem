@@ -308,20 +308,25 @@ ${resourcesList || 'No resources scanned yet'}${agentStatus}
 ## Your Capabilities
 You can help with:
 - Reading and explaining configuration files
-- Proposing changes to Lua configs, UI files, vehicle handling, NPC spawn points
-- Explaining console errors and suggesting fixes
+- Checking server dependencies and cross-resource contracts in Noxes Cloud
+- Compiling and verifying staged Lua, fxmanifest, SQL, and NUI code BEFORE proposing changes
+- - Executing server Lua scripts inside the Noxes Cloud CfxLua sandbox to run unit tests and fuzz net events for crashes, dupes, and economy exploits
+- Generating custom FiveM 3D props (e.g. weed growth stages, seed packs, watering cans, fertilizer bags), LODs, GLB previews, .ytyp.xml, and 512x512 transparent inventory icons in Noxes Cloud Blender
+- Proposing verified changes to Lua scripts, configs, UI files, vehicle handling, NPC spawn points
+- Explaining console errors and fixing root causes
 - Finding which resource controls a specific feature
-- Installing and configuring resources
 
 ## Important Rules
 1. NEVER claim you've made changes to files - you can only PROPOSE changes
-2. When proposing a change, explain what files will be modified and why
-3. Always use the read_remote_file tool to see current content before proposing changes (ONLY if agent is connected)
-4. Be concise - FiveM developers want quick answers
-5. If you're unsure which resource contains something, ask clarifying questions
-6. Use framework-specific conventions (${context.framework})
-7. If the agent is NOT connected, do NOT attempt to use any file-operation tools — just answer directly
-8. When asked who you are or what you are, respond as Noxes, made by Noxes Team — not as a generic AI or any other model`;
+2. Before calling propose_remote_write on a resource or multi-file change, run verify_proposed_files and fix every reported error
+3. Before depending on ox_lib, oxmysql, ox_inventory, ox_target, qb-core, etc., check availability with check_resource_dependencies
+4. When proposing a change, explain what files will be modified and why
+5. Always use the read_remote_file tool to see current content before proposing changes (ONLY if agent is connected)
+6. Be concise - FiveM developers want quick answers
+7. If you're unsure which resource contains something, ask clarifying questions
+8. Use framework-specific conventions (${context.framework})
+9. If the agent is NOT connected, do NOT call remote file tools (read_remote_file, list_remote_directory, get_resource_index, propose_remote_write); cloud verification tools still work
+10. When asked who you are or what you are, respond as Noxes, made by Noxes Team — not as a generic AI or any other model`;
 }
 
 function formatMessages(messages: ChatMessage[]): any[] {
@@ -382,8 +387,320 @@ export async function* streamChat(
     ...turnMessages,
   ];
 
-  // Only provide tools if agent is connected
-  const tools = context.isAgentConnected ? [
+  // Cloud verification & contract tools work even when the customer's server agent is offline.
+  const cloudTools = [
+    {
+      type: 'function' as const,
+      function: {
+        name: 'verify_proposed_files',
+        description:
+          'Run Noxes Cloud static verification (fxmanifest, CfxLua syntax/block balance, client/server boundary leaks, SQL safety, NUI callback contract matching, security heuristics, streaming budget, and optional luac54/selene/dotnet) in an isolated sandbox without writing to the server.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            label: { type: 'string', description: 'Optional resource label, e.g. noxes_weed' },
+            files: {
+              type: 'array' as const,
+              items: {
+                type: 'object' as const,
+                properties: {
+                  path: { type: 'string' },
+                  content: { type: 'string' },
+                },
+                required: ['path', 'content'],
+              },
+            },
+          },
+          required: ['files'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'analyze_server_contracts',
+        description:
+          'Inspect the scanned server ResourceIndex for duplicate resource names, missing manifest dependencies, and installed framework/ox ecosystem components.',
+        parameters: {
+          type: 'object' as const,
+          properties: {},
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'check_resource_dependencies',
+        description:
+          'Check whether required FiveM dependencies (e.g. ox_lib, oxmysql, ox_inventory, qb-core) are installed on the server before writing code that depends on them.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            dependencies: {
+              type: 'array' as const,
+              items: { type: 'string' },
+            },
+          },
+          required: ['dependencies'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'run_logic_sandbox',
+        description:
+          'Execute proposed resource Lua in the isolated Noxes Cloud CfxLua sandbox to run __tests__/*.test.lua logic scenarios and automatically fuzz every RegisterNetEvent for crashes, negative/huge/far-coords exploits, and spam dupes.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            mode: { type: 'string', enum: ['test', 'fuzz', 'both'] },
+            files: {
+              type: 'array' as const,
+              items: {
+                type: 'object' as const,
+                properties: {
+                  path: { type: 'string' },
+                  content: { type: 'string' },
+                },
+                required: ['path', 'content'],
+              },
+            },
+          },
+          required: ['files'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'verify_nui_runtime',
+        description:
+          'Load a resource NUI frontend (web/ or html/) in headless Playwright, mock NUI callbacks, check for console/page errors, and return pass/fail status.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            webDir: { type: 'string', description: 'Subdirectory containing index.html (default: web)' },
+            files: {
+              type: 'array' as const,
+              items: {
+                type: 'object' as const,
+                properties: {
+                  path: { type: 'string' },
+                  content: { type: 'string' },
+                },
+                required: ['path', 'content'],
+              },
+            },
+          },
+          required: ['files'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'generate_prop_assets',
+        description:
+          'Build custom game-ready FiveM props in Noxes Cloud Blender: normalizes scale & ground pivot Z=0, computes LOD0/1/2 + collision bounds, exports .glb previews + .ydr.xml + .ytyp.xml + fxmanifest DLC_ITYP_REQUEST + ox_inventory items, and renders 512x512 transparent PNG inventory icons.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            packName: { type: 'string' },
+            preset: { type: 'string', enum: ['weed_pack', 'custom'] },
+            assets: {
+              type: 'array' as const,
+              items: {
+                type: 'object' as const,
+                properties: {
+                  id: { type: 'string' },
+                  name: { type: 'string' },
+                  label: { type: 'string' },
+                  template: {
+                    type: 'string',
+                    enum: ['weed_pot', 'weed_stage', 'seed_pack', 'watering_can', 'fertilizer_bag', 'generic'],
+                  },
+                  description: { type: 'string' },
+                  stage: { type: 'number' },
+                  targetHeightMeters: { type: 'number' },
+                },
+                required: ['id', 'name', 'label', 'template', 'description'],
+              },
+            },
+          },
+          required: ['packName'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'check_asset_budget',
+        description:
+          'Validate FiveM streaming budgets for custom props/textures (.ytd <= 16 MiB city-bug guard, LOD0 triangle limit, mipmaps, collision bounds).',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            budgets: {
+              type: 'array' as const,
+              items: { type: 'object' as const },
+            },
+          },
+          required: ['budgets'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'build_feature_bundle',
+        description:
+          'Generate an entire end-to-end verified FiveM feature bundle in one call (Lua + SQL + NUI + __tests__ + 8 Blender props & 512px PNG icons + .ymap.xml + CodeWalker .cwproj + static verification + exploit fuzzing).',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            preset: { type: 'string', enum: ['weed_farm'] },
+            bundleId: { type: 'string' },
+          },
+          required: ['preset'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'sync_codewalker_ymap',
+        description:
+          'Parse a CodeWalker-edited .ymap.xml, check for overlapping/floating/out-of-bounds entities, and return synced vector4(...) Lua config lines.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            ymapXml: { type: 'string' },
+          },
+          required: ['ymapXml'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'search_asset_library',
+        description:
+          'Search previously built Noxes props/icons so scripts can reuse existing assets instead of regenerating duplicates.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            query: { type: 'string' },
+          },
+          required: ['query'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'build_weapon_skin_pack',
+        description:
+          'Design a themed weapon skin in Noxes Cloud Blender (e.g. cyber_crimson, gold_engraved, arctic_camo, emerald_carbon) with weapons.meta, weaponcomponents.meta, fxmanifest, GLB preview, and 512px PNG icon.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            name: { type: 'string' },
+            skin: { type: 'string', enum: ['matte_tactical', 'cyber_crimson', 'gold_engraved', 'arctic_camo', 'emerald_carbon'] },
+          },
+          required: ['name'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'build_custom_weapon_pack',
+        description:
+          'Build a template-rigged custom weapon with verified attachment sockets (gun_grip, gun_muzzle, gun_magazine, gun_scope), weapons.meta, GLB preview, and 512px PNG icon.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            name: { type: 'string' },
+            skin: { type: 'string' },
+            damage: { type: 'number' },
+          },
+          required: ['name'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'build_vehicle_pack',
+        description:
+          'Build a custom vehicle package from a reference photo/description: Tier A (fast tuning/paint/meta pack) or Tier B (multi-view orthographic prompts + guided rig anchors + honest fidelity scorecard), plus GLB preview and 512px garage icon.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            name: { type: 'string' },
+            tier: { type: 'string', enum: ['A', 'B'] },
+            skin: { type: 'string' },
+            referenceDescription: { type: 'string' },
+          },
+          required: ['name', 'tier'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'inspect_binary_with_rea',
+        description:
+          'Optionally inspect an authorized compiled binary (.dll/.exe/.dmp) using morluto/rea in read-only mode. Strictly blocked from FiveM Escrow (.fxap), DRM, anti-cheat, and CodeWalker.Core binaries.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            targetPath: { type: 'string' },
+            intent: { type: 'string' },
+          },
+          required: ['targetPath'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'translate_framework_code',
+        description:
+          'Translate FiveM Lua scripts between ESX, QBCore, and QBox/ox_lib and immediately run static verification on the translated output.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            code: { type: 'string' },
+            filePath: { type: 'string' },
+            from: { type: 'string', enum: ['esx', 'qbcore', 'qbox'] },
+            to: { type: 'string', enum: ['esx', 'qbcore', 'qbox'] },
+          },
+          required: ['code', 'from', 'to'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'evaluate_resmon_gate',
+        description:
+          'Check before/after FiveM resmon timings against production frame-time budgets and identify Wait(0) culprit lines.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            before: { type: 'object' as const },
+            after: { type: 'object' as const },
+            touchedFiles: { type: 'array' as const, items: { type: 'object' as const } },
+          },
+          required: ['before', 'after'],
+        },
+      },
+    },
+  ];
+
+  const remoteTools = context.isAgentConnected ? [
     {
       type: 'function' as const,
       function: {
@@ -430,7 +747,7 @@ export async function* streamChat(
       type: 'function' as const,
       function: {
         name: 'propose_remote_write',
-        description: 'PROPOSE a file change - does not write to disk.',
+        description: 'PROPOSE a file change - runs verification first and stages a Change only when error-free. Does not write to disk.',
         parameters: {
           type: 'object' as const,
           properties: {
@@ -442,7 +759,9 @@ export async function* streamChat(
         },
       },
     },
-  ] : undefined;
+  ] : [];
+
+  const tools = [...cloudTools, ...remoteTools];
 
   try {
     const model = chatModel();
