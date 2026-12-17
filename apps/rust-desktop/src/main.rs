@@ -125,7 +125,9 @@ pub enum Message {
     ChatReplyFinished(Result<(String, String, String), noxes_core::ApiError>),
     // Verify / Git / Console / Assets
     RunVerifyServer,
+    VerifyFinished(Vec<noxes_core::VerificationReport>),
     RefreshGit,
+    ToggleAdvancedSettings,
     CreateCheckpoint,
     ConsoleLogPathChanged(String),
     TailConsole,
@@ -202,6 +204,8 @@ struct App {
     chat_messages: Vec<ChatEntry>,
     // Tools
     verify_reports: Vec<noxes_core::VerificationReport>,
+    verifying: bool,
+    advanced_settings_open: bool,
     git_summary: String,
     git_commits: Vec<String>,
     console_log_path: String,
@@ -283,6 +287,8 @@ impl App {
                 chat_sending: false,
                 chat_messages: Vec::new(),
                 verify_reports: Vec::new(),
+                verifying: false,
+                advanced_settings_open: false,
                 git_summary: "Click Refresh to inspect local git status.".to_string(),
                 git_commits: Vec::new(),
                 console_log_path: String::new(),
@@ -389,14 +395,9 @@ impl App {
             }
             Message::AddServer => {
                 self.error = None;
-                return Task::perform(
-                    async {
-                        tokio::task::spawn_blocking(storage::choose_server_folder)
-                            .await
-                            .map_err(|_| "Folder picker stopped unexpectedly.".to_string())?
-                    },
-                    Message::FolderPicked,
-                );
+                return Task::perform(storage::pick_server_folder_async(), |p| {
+                    Message::FolderPicked(Ok(p))
+                });
             }
             Message::FolderPicked(res) => match res {
                 Ok(Some(path)) => {
@@ -703,7 +704,29 @@ impl App {
 
             // --- Local Tools ---
             Message::RunVerifyServer => {
-                self.verify_reports = self.run_selected_verify();
+                if self.verifying {
+                    return Task::none();
+                }
+                let Some(srv) = self.selected.and_then(|i| self.servers.get(i)) else {
+                    return Task::none();
+                };
+                let srv_path = srv.path.clone();
+                self.verifying = true;
+                return Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || verify_server_path(&srv_path))
+                            .await
+                            .unwrap_or_default()
+                    },
+                    Message::VerifyFinished,
+                );
+            }
+            Message::VerifyFinished(reports) => {
+                self.verifying = false;
+                self.verify_reports = reports;
+            }
+            Message::ToggleAdvancedSettings => {
+                self.advanced_settings_open = !self.advanced_settings_open;
             }
             Message::RefreshGit => self.refresh_git_panel(),
             Message::CreateCheckpoint => {
@@ -1071,14 +1094,7 @@ impl App {
         let Some(srv) = self.selected.and_then(|i| self.servers.get(i)) else {
             return Vec::new();
         };
-        let Ok(scan) = noxes_core::Scanner::new(PathBuf::from(&srv.path)).scan_all() else {
-            return Vec::new();
-        };
-        scan.resources
-            .into_iter()
-            .take(15)
-            .map(|r| noxes_core::verify_resource(&Path::new(&srv.path).join(r.relative_path)))
-            .collect()
+        verify_server_path(&srv.path)
     }
 
     fn refresh_git_panel(&mut self) {
@@ -1369,8 +1385,20 @@ impl App {
                 agent_connecting: self.agent_connecting,
                 agent_online: self.agent_handle.is_some(),
                 signed_in: self.is_signed_in(),
+                advanced_open: self.advanced_settings_open,
                 error: self.error.as_deref(),
             }),
         }
     }
+}
+
+fn verify_server_path(srv_path: &str) -> Vec<noxes_core::VerificationReport> {
+    let Ok(scan) = noxes_core::Scanner::new(PathBuf::from(srv_path)).scan_all() else {
+        return Vec::new();
+    };
+    scan.resources
+        .into_iter()
+        .take(15)
+        .map(|r| noxes_core::verify_resource(&Path::new(srv_path).join(r.relative_path)))
+        .collect()
 }

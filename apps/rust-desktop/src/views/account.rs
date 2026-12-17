@@ -47,14 +47,24 @@ pub fn view<'a>(p: AccountProps<'a>) -> Element<'a, Message> {
 
     let mut auth_card = column![
         row![
-            text(if p.signed_in {
-                "NOXES account connected"
-            } else {
-                "Sign in to Noxes Cloud"
-            })
-            .size(15)
-            .font(theme::sans(Weight::Medium))
-            .color(theme::TEXT),
+            column![
+                text(if p.signed_in {
+                    p.auth_email.unwrap_or("Signed in to Noxes Cloud")
+                } else {
+                    "Sign in to Noxes Cloud"
+                })
+                .size(16)
+                .font(theme::sans(Weight::Medium))
+                .color(theme::TEXT),
+                text(if p.signed_in {
+                    "Active Noxes Cloud account"
+                } else {
+                    "Connect your browser session to use Noxes Cloud"
+                })
+                .size(12)
+                .color(theme::TEXT_MUTED),
+            ]
+            .spacing(3),
             Space::new().width(Length::Fill),
             status_badge,
         ]

@@ -1,5 +1,5 @@
-//! Settings & Server Pairing view — Cloud endpoints, one-click Auto-Pair,
-//! WS agent controls, toolchain capabilities, escrow safety policy, and storage.
+//! Settings view — clean workspace & agent connection status, local storage,
+//! and an optional collapsed-by-default Advanced section.
 
 use crate::storage;
 use crate::theme;
@@ -19,18 +19,20 @@ pub struct SettingsProps<'a> {
     pub agent_connecting: bool,
     pub agent_online: bool,
     pub signed_in: bool,
+    pub advanced_open: bool,
     pub error: Option<&'a str>,
 }
 
 pub fn view<'a>(p: SettingsProps<'a>) -> Element<'a, Message> {
+    let _ = p.capabilities;
     let mut content = column![
         widgets::page_header(
             "Settings",
-            "Configure Cloud Studio endpoints, WS agent pairing, toolchain detection, and local storage.",
+            "Workspace connection, automatic agent pairing, and local storage.",
         ),
     ]
     .spacing(20)
-    .max_width(860)
+    .max_width(780)
     .width(Length::Fill);
 
     if let Some(err) = p.error {
@@ -43,64 +45,89 @@ pub fn view<'a>(p: SettingsProps<'a>) -> Element<'a, Message> {
         ));
     }
 
-    // --- Cloud endpoints & WS agent pairing ---
-    let mut pairing_actions = row![
-        button(
-            text("Save config")
-                .size(13)
-                .color(theme::TEXT),
-        )
-        .on_press(Message::SaveAgentConfig)
-        .padding([8, 14])
-        .style(|_, s| theme::btn_secondary(s)),
+    let status_badge = if p.agent_online {
+        widgets::status_badge("Agent online", theme::SUCCESS, theme::TEXT_BODY)
+    } else if p.agent_connecting {
+        widgets::status_badge("Connecting…", theme::WARNING, theme::TEXT_BODY)
+    } else if p.signed_in {
+        widgets::status_badge("Cloud ready", theme::TEXT_MUTED, theme::TEXT_SECONDARY)
+    } else {
+        widgets::status_badge("Sign in required", theme::TEXT_MUTED, theme::TEXT_SECONDARY)
+    };
+
+    let mut actions = row![].spacing(8).align_y(Alignment::Center);
+    if p.signed_in {
+        actions = actions.push(
+            button(
+                text("Auto-pair workspace")
+                    .size(13)
+                    .font(theme::sans(Weight::Medium))
+                    .color(theme::CANVAS),
+            )
+            .on_press(Message::AutoPairAgent)
+            .padding([8, 14])
+            .style(|_, s| theme::btn_primary(s)),
+        );
+    }
+    actions = actions.push(
         button(
             text(if p.agent_connecting {
                 "Connecting…"
             } else if p.agent_online {
-                "Reconnect agent"
+                "Reconnect"
             } else {
-                "Connect agent"
+                "Connect"
             })
             .size(13)
-            .font(theme::sans(Weight::Medium))
-            .color(theme::CANVAS),
+            .color(theme::TEXT),
         )
         .on_press(Message::ConnectAgent)
         .padding([8, 14])
-        .style(|_, s| theme::btn_primary(s)),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
-
-    if p.signed_in {
-        pairing_actions = pairing_actions.push(
-            button(
-                text("Auto-pair from account")
-                    .size(13)
-                    .color(theme::TEXT),
-            )
-            .on_press(Message::AutoPairAgent)
-            .padding([8, 14])
-            .style(|_, s| theme::btn_secondary(s)),
-        );
-    }
-
+        .style(|_, s| theme::btn_secondary(s)),
+    );
     if p.agent_online {
-        pairing_actions = pairing_actions.push(
+        actions = actions.push(
             button(text("Disconnect").size(13).color(theme::TEXT_SECONDARY))
                 .on_press(Message::DisconnectAgent)
                 .padding([8, 14])
                 .style(|_, s| theme::btn_ghost(s)),
         );
     }
+    actions = actions.push(Space::new().width(Length::Fill)).push(
+        button(
+            text(if p.advanced_open {
+                "Hide advanced"
+            } else {
+                "Advanced"
+            })
+            .size(12)
+            .color(theme::TEXT_MUTED),
+        )
+        .on_press(Message::ToggleAdvancedSettings)
+        .padding([6, 10])
+        .style(|_, s| theme::btn_ghost(s)),
+    );
 
-    content = content.push(
-        container(
+    let mut cloud_card = column![
+        row![
+            text("Noxes Cloud & Agent")
+                .size(15)
+                .font(theme::sans(Weight::Medium))
+                .color(theme::TEXT),
+            Space::new().width(Length::Fill),
+            status_badge,
+        ]
+        .align_y(Alignment::Center),
+        text("Sign in under Account to pair your FiveM server automatically. Escrow (.fxap) files are protected and never inspected.")
+            .size(13)
+            .color(theme::TEXT_SECONDARY),
+        actions,
+    ]
+    .spacing(12);
+
+    if p.advanced_open {
+        cloud_card = cloud_card.push(widgets::hairline_h()).push(
             column![
-                text("Cloud & agent connection")
-                    .size(15)
-                    .font(theme::sans(Weight::Medium))
-                    .color(theme::TEXT),
                 row![
                     widgets::field_block(
                         "Orchestrator API URL",
@@ -136,105 +163,46 @@ pub fn view<'a>(p: SettingsProps<'a>) -> Element<'a, Message> {
                 ]
                 .spacing(12),
                 widgets::field_block(
-                    "WS Device Session Token (separate from Account sign-in JWT)",
-                    "Auto-filled by Auto-pair from account",
+                    "Device Session Token",
+                    "Auto-filled by Auto-pair workspace",
                     p.session_token,
                     Message::SessionTokenChanged,
                     true,
                 ),
-                pairing_actions,
+                button(text("Save advanced config").size(12).color(theme::TEXT))
+                    .on_press(Message::SaveAgentConfig)
+                    .padding([7, 12])
+                    .style(|_, s| theme::btn_secondary(s)),
             ]
-            .spacing(12),
-        )
-        .padding(20)
-        .width(Length::Fill)
-        .style(|_| theme::card(theme::SURFACE, 8.0)),
-    );
-
-    // --- Toolchain & policy matrix ---
-    let mut tools = column![].spacing(0).width(Length::Fill);
-    for (idx, t) in p.capabilities.tools.iter().enumerate() {
-        if idx > 0 {
-            tools = tools.push(widgets::hairline_h());
-        }
-        let (badge, color) = if t.available {
-            ("local", theme::SUCCESS)
-        } else if t.cloud_managed {
-            ("cloud", theme::TEXT_BODY)
-        } else {
-            ("optional", theme::TEXT_MUTED)
-        };
-        tools = tools.push(
-            container(
-                row![
-                    container(widgets::mono_tag(badge, color)).width(Length::Fixed(86.0)),
-                    text(t.label.clone())
-                        .size(13)
-                        .color(theme::TEXT)
-                        .width(Length::Fixed(210.0)),
-                    text(t.note.clone()).size(12).color(theme::TEXT_MUTED),
-                ]
-                .spacing(12)
-                .align_y(Alignment::Center),
-            )
-            .padding([9, 0]),
+            .spacing(10),
         );
     }
 
     content = content.push(
-        container(
-            column![
-                row![
-                    text("Studio toolchain & safety policy")
-                        .size(15)
-                        .font(theme::sans(Weight::Medium))
-                        .color(theme::TEXT),
-                    Space::new().width(Length::Fill),
-                    widgets::mono_tag(
-                        if p.capabilities.escrow_blocked {
-                            "escrow blocked"
-                        } else {
-                            "escrow check"
-                        },
-                        theme::SUCCESS,
-                    ),
-                ]
-                .align_y(Alignment::Center),
-                text("FiveM Escrow (.fxap) inspection is strictly blocked. CodeWalker and PyMateria are never bundled in Noxes Cloud.")
-                    .size(12)
-                    .color(theme::TEXT_SECONDARY),
-                widgets::hairline_h(),
-                tools,
-            ]
-            .spacing(12),
-        )
-        .padding(20)
-        .width(Length::Fill)
-        .style(|_| theme::card(theme::SURFACE, 8.0)),
+        container(cloud_card)
+            .padding(20)
+            .width(Length::Fill)
+            .style(|_| theme::card(theme::SURFACE, 8.0)),
     );
 
-    // --- Local storage ---
+    let data_file = storage::data_path().display().to_string();
     content = content.push(
         container(
-            row![
-                column![
-                    text("Local workspace storage")
-                        .size(14)
-                        .font(theme::sans(Weight::Medium))
-                        .color(theme::TEXT),
-                    text(storage::data_path().display().to_string())
-                        .size(12)
-                        .font(theme::mono(Weight::Normal))
-                        .color(theme::TEXT_MUTED),
-                ]
-                .spacing(4),
-                Space::new().width(Length::Fill),
-                button(text("Open folder").size(13).color(theme::TEXT))
+            column![
+                text("Local storage")
+                    .size(15)
+                    .font(theme::sans(Weight::Medium))
+                    .color(theme::TEXT),
+                text(format!("Saved server list: {data_file}"))
+                    .size(12)
+                    .font(theme::mono(Weight::Normal))
+                    .color(theme::TEXT_MUTED),
+                button(text("Open workspace folder").size(13).color(theme::TEXT))
                     .on_press(Message::OpenWorkspaceFolder)
                     .padding([8, 14])
                     .style(|_, s| theme::btn_secondary(s)),
             ]
-            .align_y(Alignment::Center),
+            .spacing(10),
         )
         .padding(20)
         .width(Length::Fill)

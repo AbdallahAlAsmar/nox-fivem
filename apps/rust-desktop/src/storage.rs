@@ -295,16 +295,12 @@ pub fn open_in_explorer(_path: &Path) -> Result<(), String> {
     Err("File Explorer is available in the Windows build.".into())
 }
 
-#[cfg(windows)]
-pub fn choose_server_folder() -> Result<Option<PathBuf>, String> {
-    // Run modern Windows 10/11 IFileOpenDialog (FOS_PICKFOLDERS) on a dedicated STA thread.
-    std::thread::spawn(|| {
-        Ok(rfd::FileDialog::new()
-            .set_title("Choose the FiveM server data folder")
-            .pick_folder())
-    })
-    .join()
-    .map_err(|_| "Folder picker thread crashed.".to_string())?
+pub async fn pick_server_folder_async() -> Option<PathBuf> {
+    rfd::AsyncFileDialog::new()
+        .set_title("Choose the FiveM server data folder")
+        .pick_folder()
+        .await
+        .map(|h| h.path().to_path_buf())
 }
 
 #[cfg(not(windows))]

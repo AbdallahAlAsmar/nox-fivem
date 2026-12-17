@@ -284,12 +284,9 @@ fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
 
             column![
                 hdr,
-                text(entry.body.clone())
-                    .size(14)
-                    .font(theme::sans(Weight::Normal))
-                    .color(theme::TEXT_BODY),
+                render_markdown_body(&entry.body),
             ]
-            .spacing(6)
+            .spacing(8)
             .width(Length::Fill)
             .into()
         }
@@ -309,4 +306,129 @@ fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
         .style(|_| theme::card(theme::SURFACE, 6.0))
         .into(),
     }
+}
+
+fn render_markdown_body<'a>(body: &'a str) -> Element<'a, Message> {
+    let mut blocks = column![].spacing(8).width(Length::Fill);
+    let mut in_code = false;
+    let mut code_lang = String::new();
+    let mut code_lines: Vec<String> = Vec::new();
+    let mut prose_lines: Vec<String> = Vec::new();
+
+    let flush_prose = |blocks: &mut iced::widget::Column<'a, Message>, lines: &mut Vec<String>| {
+        if lines.is_empty() {
+            return;
+        }
+        let joined = lines.join("\n").trim().to_string();
+        lines.clear();
+        if !joined.is_empty() {
+            *blocks = std::mem::replace(blocks, column![]).push(
+                text(joined)
+                    .size(14)
+                    .font(theme::sans(Weight::Normal))
+                    .color(theme::TEXT_BODY),
+            );
+        }
+    };
+
+    for raw_line in body.lines() {
+        let trimmed = raw_line.trim();
+        if let Some(rest) = trimmed.strip_prefix("```") {
+            if in_code {
+                let code_text = code_lines.join("\n");
+                let lang_label = if code_lang.is_empty() {
+                    "CODE".to_string()
+                } else {
+                    code_lang.to_uppercase()
+                };
+                code_lines.clear();
+                code_lang.clear();
+                in_code = false;
+                blocks = blocks.push(
+                    container(
+                        column![
+                            container(
+                                text(lang_label)
+                                    .size(10)
+                                    .font(theme::mono(Weight::Medium))
+                                    .color(theme::TEXT_MUTED),
+                            )
+                            .padding([6, 12])
+                            .width(Length::Fill)
+                            .style(|_| theme::flat(theme::ELEVATED)),
+                            widgets::hairline_h(),
+                            container(
+                                text(code_text)
+                                    .size(12)
+                                    .font(theme::mono(Weight::Normal))
+                                    .color(theme::TEXT_BODY),
+                            )
+                            .padding([10, 12])
+                            .width(Length::Fill),
+                        ]
+                        .spacing(0),
+                    )
+                    .width(Length::Fill)
+                    .style(|_| theme::card(theme::SURFACE, 6.0)),
+                );
+            } else {
+                flush_prose(&mut blocks, &mut prose_lines);
+                in_code = true;
+                code_lang = rest.trim().to_string();
+            }
+            continue;
+        }
+
+        if in_code {
+            code_lines.push(raw_line.to_string());
+            continue;
+        }
+
+        if trimmed == "---" || trimmed == "***" {
+            flush_prose(&mut blocks, &mut prose_lines);
+            blocks = blocks.push(widgets::hairline_h());
+            continue;
+        }
+
+        if let Some(h) = trimmed
+            .strip_prefix("### ")
+            .or_else(|| trimmed.strip_prefix("## "))
+            .or_else(|| trimmed.strip_prefix("# "))
+        {
+            flush_prose(&mut blocks, &mut prose_lines);
+            blocks = blocks.push(
+                text(h.replace('`', ""))
+                    .size(15)
+                    .font(theme::sans(Weight::Medium))
+                    .color(theme::TEXT),
+            );
+            continue;
+        }
+
+        let clean = raw_line.replace('`', "");
+        if clean.trim().is_empty() {
+            flush_prose(&mut blocks, &mut prose_lines);
+        } else {
+            prose_lines.push(clean);
+        }
+    }
+
+    if in_code && !code_lines.is_empty() {
+        let code_text = code_lines.join("\n");
+        blocks = blocks.push(
+            container(
+                text(code_text)
+                    .size(12)
+                    .font(theme::mono(Weight::Normal))
+                    .color(theme::TEXT_BODY),
+            )
+            .padding([10, 12])
+            .width(Length::Fill)
+            .style(|_| theme::card(theme::SURFACE, 6.0)),
+        );
+    } else {
+        flush_prose(&mut blocks, &mut prose_lines);
+    }
+
+    blocks.into()
 }
