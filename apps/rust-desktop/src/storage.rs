@@ -297,47 +297,11 @@ pub fn open_in_explorer(_path: &Path) -> Result<(), String> {
 
 #[cfg(windows)]
 pub fn choose_server_folder() -> Result<Option<PathBuf>, String> {
-    // Run on a dedicated STA thread so COM never collides with wgpu/DX12's MTA UI thread.
+    // Run modern Windows 10/11 IFileOpenDialog (FOS_PICKFOLDERS) on a dedicated STA thread.
     std::thread::spawn(|| {
-        use windows_sys::Win32::System::Com::{
-            CoInitializeEx, CoTaskMemFree, CoUninitialize, COINIT_APARTMENTTHREADED,
-        };
-        use windows_sys::Win32::UI::Shell::{
-            SHBrowseForFolderW, SHGetPathFromIDListW, BIF_NEWDIALOGSTYLE, BIF_RETURNONLYFSDIRS,
-            BROWSEINFOW,
-        };
-        unsafe {
-            let hr = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32);
-            let title: Vec<u16> = "Choose the FiveM server data folder"
-                .encode_utf16()
-                .chain(Some(0))
-                .collect();
-            let mut display = [0u16; 260];
-            let mut info = BROWSEINFOW {
-                pszDisplayName: display.as_mut_ptr(),
-                lpszTitle: title.as_ptr(),
-                ulFlags: BIF_NEWDIALOGSTYLE | BIF_RETURNONLYFSDIRS,
-                ..Default::default()
-            };
-            let pidl = SHBrowseForFolderW(&mut info);
-            let res = if pidl.is_null() {
-                Ok(None)
-            } else {
-                let mut buffer = [0u16; 32768];
-                let ok = SHGetPathFromIDListW(pidl, buffer.as_mut_ptr());
-                CoTaskMemFree(pidl.cast());
-                if ok == 0 {
-                    Err("Windows could not read that folder path.".into())
-                } else {
-                    let len = buffer.iter().position(|c| *c == 0).unwrap_or(buffer.len());
-                    Ok(Some(PathBuf::from(String::from_utf16_lossy(&buffer[..len]))))
-                }
-            };
-            if hr >= 0 {
-                CoUninitialize();
-            }
-            res
-        }
+        Ok(rfd::FileDialog::new()
+            .set_title("Choose the FiveM server data folder")
+            .pick_folder())
     })
     .join()
     .map_err(|_| "Folder picker thread crashed.".to_string())?
