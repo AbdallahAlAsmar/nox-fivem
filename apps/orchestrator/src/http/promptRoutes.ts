@@ -190,7 +190,7 @@ async function generate(turns: Turn[], withFiles: boolean, grillMe = false, budg
           });
         }
       }
-      const { content, finishReason } = await readModelStream(response, controller, Math.min(45_000, timeout));
+      const { content, finishReason } = await readModelStream(response, controller, Math.min(90_000, timeout));
       if (finishReason === 'length') throw new Error('The model ran out of tokens before finishing the response.');
       return { ...parse(content), model };
     } catch (error) {
