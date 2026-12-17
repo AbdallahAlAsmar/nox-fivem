@@ -274,15 +274,24 @@ export async function handleChatMessage(
             toolError = true;
             break;
           }
-          const result = await handleToolCall(
-            gateway,
-            serverId,
-            threadId,
-            userId,
-            { orgId: server.orgId, resources: server.resources },
-            chunk.toolName!,
-            chunk.toolArgs!,
-          );
+          let result: any;
+          try {
+            result = await handleToolCall(
+              gateway,
+              serverId,
+              threadId,
+              userId,
+              { orgId: server.orgId, resources: server.resources },
+              chunk.toolName!,
+              chunk.toolArgs!,
+            );
+          } catch (toolExecErr: any) {
+            result = {
+              error: toolExecErr?.message || String(toolExecErr),
+              toolName: chunk.toolName,
+              status: 'error',
+            };
+          }
           toolCalls.push({ id: chunk.toolId || crypto.randomUUID(), name: chunk.toolName, arguments: chunk.toolArgs, result });
           onStream({ type: 'tool_result', content: JSON.stringify(result) });
 

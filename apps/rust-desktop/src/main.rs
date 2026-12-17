@@ -807,35 +807,67 @@ impl App {
                     .map(|s| s.name.clone())
                     .unwrap_or_else(|| "NOXES Studio Workspace".into());
 
+                let local_dir = self
+                    .selected
+                    .and_then(|i| self.servers.get(i))
+                    .map(|s| s.path.clone());
                 let mut wire_prompt = prompt.clone();
                 let lower = prompt.to_lowercase();
                 if !self.verify_reports.is_empty()
                     && (lower.contains("error") || lower.contains("fix") || lower.contains("verify"))
                 {
-                    let mut diag_lines = Vec::new();
+                    let srv_prefix = local_dir
+                        .as_deref()
+                        .unwrap_or("")
+                        .replace('\\', "/")
+                        .trim_end_matches('/')
+                        .to_string();
+                    let mut error_lines = Vec::new();
+                    let mut warn_lines = Vec::new();
                     for rep in &self.verify_reports {
-                        for d in rep.diagnostics.iter().take(5) {
-                            diag_lines.push(format!(
-                                "- {} [{}] {} ({}): {}",
-                                rep.resource_path, d.tool, d.file, d.rule, d.message
-                            ));
-                            if diag_lines.len() >= 15 {
-                                break;
+                        let rel_res = rep
+                            .resource_path
+                            .replace('\\', "/");
+                        let rel_res = rel_res
+                            .strip_prefix(&srv_prefix)
+                            .map(|s| s.trim_start_matches('/'))
+                            .unwrap_or(&rel_res)
+                            .to_string();
+                        for d in &rep.diagnostics {
+                            let sev = match d.severity {
+                                noxes_core::Severity::Error => "ERROR",
+                                noxes_core::Severity::Warning => "WARN",
+                                noxes_core::Severity::Info => continue,
+                            };
+                            let loc = match d.line {
+                                Some(ln) => format!("{}:{}", d.file, ln),
+                                None => d.file.clone(),
+                            };
+                            let entry = format!(
+                                "- [{sev}] {rel_res}/{loc} [{tool}] ({rule}): {msg}",
+                                tool = d.tool,
+                                rule = d.rule,
+                                msg = d.message
+                            );
+                            if d.severity == noxes_core::Severity::Error {
+                                error_lines.push(entry);
+                            } else if warn_lines.len() < 10 {
+                                warn_lines.push(entry);
                             }
                         }
-                        if diag_lines.len() >= 15 {
+                    }
+                    let mut diag_lines: Vec<String> = error_lines.into_iter().take(20).collect();
+                    for w in warn_lines {
+                        if diag_lines.len() >= 25 {
                             break;
                         }
+                        diag_lines.push(w);
                     }
                     if !diag_lines.is_empty() {
-                        wire_prompt.push_str("\n\n[Local Error Analysis Diagnostics]\n");
+                        wire_prompt.push_str("\n\n[Local Error Analysis Diagnostics (use exact relative paths below)]\n");
                         wire_prompt.push_str(&diag_lines.join("\n"));
                     }
                 }
-                let local_dir = self
-                    .selected
-                    .and_then(|i| self.servers.get(i))
-                    .map(|s| s.path.clone());
 
                 let selected_model = self.active_model.clone();
                 self.chat_sending = true;
