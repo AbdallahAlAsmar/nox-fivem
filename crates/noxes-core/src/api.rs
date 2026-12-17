@@ -442,7 +442,7 @@ pub async fn send_chat_message(
     model: Option<&str>,
 ) -> Result<ChatResponse, ApiError> {
     let base = normalize_api_base(base_url)?;
-    let res = http_client(120)?
+    let res = http_client(300)?
         .post(format!("{base}/api/threads/{thread_id}/chat"))
         .bearer_auth(token.trim())
         .json(&ChatBody { message, model })
