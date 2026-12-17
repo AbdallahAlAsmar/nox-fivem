@@ -4,6 +4,7 @@ import * as path from 'path';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import type { StreamingBudgetReport } from '@fivem-ai/shared/protocol';
+import { runSand3dJob } from './sand3dService';
 
 const execFileAsync = promisify(execFile);
 
@@ -321,11 +322,26 @@ export async function buildWeaponPack(options: {
     options.outputDir ?? (await fs.mkdtemp(path.join(os.tmpdir(), `noxes-weapon-${safe}-`)));
   await fs.mkdir(path.join(outputDir, 'data'), { recursive: true });
 
+  // Prefer high-craft sand3d PBR weapon geometry for custom weapons when sand3d runtime is present
+  let sandSourceGlb: string | undefined;
+  if (options.mode === 'custom_weapon') {
+    const sandRes = await runSand3dJob({
+      assetName: modelName,
+      preset: 'tactical_smg',
+      renderIcon: false,
+      outputDir: path.join(outputDir, 'sand3d_src'),
+    });
+    if (!sandRes.skipped && sandRes.passed && sandRes.glbPath) {
+      sandSourceGlb = sandRes.glbPath;
+    }
+  }
+
   const built = await runSingleBlenderAsset(
     {
       id: safe,
       name: modelName,
       template: options.mode === 'skin' ? 'weapon_skin' : 'weapon_rifle',
+      ...(sandSourceGlb ? { sourceMeshPath: sandSourceGlb } : {}),
       palette,
       targetHeightMeters: 0.28,
       generateIcon: true,

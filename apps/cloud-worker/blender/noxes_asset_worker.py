@@ -24,6 +24,9 @@ import traceback
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import noxes_pbr_lib  # noqa: E402
+
 MAX_YTD_BYTES = 16 * 1024 * 1024
 
 
@@ -709,6 +712,29 @@ def process_asset(item, output_root):
 
     hero = join_objects(objs, name)
     bmin, bmax = normalize_ground_pivot_and_scale(hero, target_height)
+    if not bones and template in ("weapon_skin", "weapon_rifle"):
+        w = max(bmax.x - bmin.x, 0.01)
+        h = max(bmax.z - bmin.z, 0.01)
+        bones = {
+            "gun_grip": [round(bmin.x + w * 0.34, 4), 0.0, round(bmin.z + h * 0.26, 4)],
+            "gun_magazine": [round(bmin.x + w * 0.52, 4), 0.0, round(bmin.z + h * 0.18, 4)],
+            "gun_muzzle": [round(bmax.x, 4), 0.0, round(bmin.z + h * 0.72, 4)],
+            "gun_scope": [round(bmin.x + w * 0.48, 4), 0.0, round(bmax.z * 0.92, 4)],
+        }
+    elif not bones and template == "vehicle_body":
+        w = max(bmax.x - bmin.x, 0.01)
+        d = max(bmax.y - bmin.y, 0.01)
+        h = max(bmax.z - bmin.z, 0.01)
+        bones = {
+            "wheel_lf": [round(bmin.x + w * 0.15, 4), round(bmin.y + d * 0.76, 4), round(bmin.z + h * 0.24, 4)],
+            "wheel_rf": [round(bmax.x - w * 0.15, 4), round(bmin.y + d * 0.76, 4), round(bmin.z + h * 0.24, 4)],
+            "wheel_lr": [round(bmin.x + w * 0.15, 4), round(bmin.y + d * 0.24, 4), round(bmin.z + h * 0.24, 4)],
+            "wheel_rr": [round(bmax.x - w * 0.15, 4), round(bmin.y + d * 0.24, 4), round(bmin.z + h * 0.24, 4)],
+            "headlight_l": [round(bmin.x + w * 0.22, 4), round(bmax.y, 4), round(bmin.z + h * 0.45, 4)],
+            "headlight_r": [round(bmax.x - w * 0.22, 4), round(bmax.y, 4), round(bmin.z + h * 0.45, 4)],
+            "exhaust": [round(bmin.x + w * 0.30, 4), round(bmin.y, 4), round(bmin.z + h * 0.18, 4)],
+        }
+    noxes_pbr_lib.enrich_scene_materials_with_cc0_pbr([hero])
 
     lod0 = tri_count(hero)
     lod1 = make_lod_copy(hero, f"{name}_lod1", 0.45)
@@ -743,10 +769,16 @@ def process_asset(item, output_root):
     binary_ydr = try_export_local_pymateria(xml_path, os.path.join(output_root, "stream"), name)
 
     icon_path = None
+    front_icon_path = None
     if gen_icon:
-        setup_studio_lighting_and_camera(bmin, bmax)
         icon_path = os.path.join(icon_dir, f"{name}.png")
-        render_icon(icon_path, res=icon_res)
+        front_icon_path = os.path.join(icon_dir, f"{name}_front.png")
+        try:
+            noxes_pbr_lib.render_eevee_studio_views(icon_path, front_icon_path, size=icon_res)
+        except Exception:
+            setup_studio_lighting_and_camera(bmin, bmax)
+            render_icon(icon_path, res=icon_res)
+            front_icon_path = None
 
     # Estimate compressed DXT1/DXT5 texture dictionary size (procedural materials are compact).
     ytd_bytes = max(32 * 1024, os.path.getsize(glb_path) // 2)
@@ -790,7 +822,7 @@ def main():
     if "--" not in argv:
         raise RuntimeError("Missing '-- <job.json>' separator")
     job_path = argv[argv.index("--") + 1]
-    with open(job_path, "r", encoding="utf-8") as fh:
+    with open(job_path, "r", encoding="utf-8-sig") as fh:
         job = json.load(fh)
 
     output_root = job["outputDir"]

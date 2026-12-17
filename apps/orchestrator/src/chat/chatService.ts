@@ -33,6 +33,15 @@ import {
   type FrameworkName,
 } from '../translate/frameworkTranslator';
 import { evaluateResmonGate } from '../perf/resmonGate';
+import {
+  get3dSkillContext,
+  runSand3dJob,
+  type AssetCategory,
+  type Sand3dPreset,
+} from '../assets/sand3dService';
+import { queryAwesomeBlenderCatalog, type AwesomeBlenderEntry } from '../assets/awesomeBlenderCatalog';
+import { getScenarioBridgeStatus } from '../assets/scenarioAdapter';
+import { resolveAi3dMesh } from '../assets/ai3dProviders';
 
 export const MAX_TOOL_ITERATIONS = 10;
 const MAX_IDENTICAL_VERIFY_FAILURES = 2;
@@ -43,6 +52,10 @@ const CLOUD_TOOLS = new Set([
   'run_logic_sandbox',
   'verify_nui_runtime',
   'generate_prop_assets',
+  'get_3d_modeling_skills',
+  'generate_sand3d_model',
+  'generate_ai_3d_from_prompt',
+  'scenario_blender_status',
   'check_asset_budget',
   'build_feature_bundle',
   'sync_codewalker_ymap',
@@ -392,6 +405,70 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
       const files = Array.isArray(args?.files) ? args.files.slice(0, 50) : [];
       const webDir = typeof args?.webDir === 'string' ? args.webDir : 'web';
       return verifyNuiRuntime(files, webDir);
+    }
+    case 'get_3d_modeling_skills': {
+      const cat = String(args?.category ?? 'general') as AssetCategory;
+      const validCats: AssetCategory[] = [
+        'weapon',
+        'prop',
+        'vehicle',
+        'vegetation',
+        'environment',
+        'general',
+      ];
+      return get3dSkillContext(
+        validCats.includes(cat) ? cat : 'general',
+        Boolean(args?.includeFullApi),
+      );
+    }
+    case 'generate_sand3d_model': {
+      const validPresets: Sand3dPreset[] = [
+        'tactical_smg',
+        'watering_can_pro',
+        'weapon_crate',
+        'weed_plant_mature',
+      ];
+      const preset =
+        typeof args?.preset === 'string' && validPresets.includes(args.preset as Sand3dPreset)
+          ? (args.preset as Sand3dPreset)
+          : undefined;
+      return runSand3dJob({
+        assetName: String(args?.assetName ?? preset ?? 'noxes_sand3d_asset'),
+        preset,
+        code: typeof args?.code === 'string' ? args.code : undefined,
+        texturePx:
+          typeof args?.texturePx === 'number' && args.texturePx >= 128 && args.texturePx <= 1024
+            ? Math.round(args.texturePx)
+            : 512,
+        renderIcon: args?.renderIcon !== false,
+      });
+    }
+    case 'generate_ai_3d_from_prompt': {
+      const assetName = String(args?.assetName ?? 'noxes_ai_prop');
+      const prompt = String(args?.prompt ?? 'tactical prop');
+      const refUrl = typeof args?.referenceImageUrl === 'string' ? args.referenceImageUrl : undefined;
+      return resolveAi3dMesh({
+        assetName,
+        prompt,
+        referenceImageUrl: refUrl,
+        preferredBackend:
+          process.env.NOXES_TRELLIS_URL?.trim()
+            ? 'trellis_cloud_gpu'
+            : process.env.NOXES_HUNYUAN3D_URL?.trim()
+              ? 'hunyuan3d_cloud_gpu'
+              : 'hf_free_spaces',
+        outputDir: `D:\\NoxesTools\\demo-sand3d\\ai_3d\\${assetName.replace(/[^a-zA-Z0-9_-]/g, '_')}`,
+      });
+    }
+    case 'scenario_blender_status': {
+      const cat = typeof args?.catalogCategory === 'string'
+        ? (args.catalogCategory as AwesomeBlenderEntry['category'])
+        : undefined;
+      const kw = typeof args?.keyword === 'string' ? args.keyword : undefined;
+      return {
+        scenario: await getScenarioBridgeStatus(),
+        cc0Catalog: queryAwesomeBlenderCatalog(cat, kw),
+      };
     }
     case 'generate_prop_assets': {
       const packName = typeof args?.packName === 'string' ? args.packName : 'noxes_props';

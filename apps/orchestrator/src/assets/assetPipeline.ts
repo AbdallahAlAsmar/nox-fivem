@@ -9,6 +9,7 @@ import {
   getConfiguredAi3dBackend,
   resolveAi3dMesh,
 } from './ai3dProviders';
+import { runSand3dJob, type Sand3dPreset } from './sand3dService';
 
 const execFileAsync = promisify(execFile);
 
@@ -27,6 +28,7 @@ export type ProviderId =
   | 'procedural_blender'
   | 'trellis_cloud_gpu'
   | 'hunyuan3d_cloud_gpu'
+  | 'hf_free_spaces'
   | 'cloud_api_fallback';
 
 export interface AssetJobItem {
@@ -192,6 +194,14 @@ export function describe3dProviders() {
       gpuRequired: true,
       ready: Boolean(process.env.NOXES_HUNYUAN3D_URL),
       bestFor: 'High-detail multi-view textured props and vehicle base meshes',
+    },
+    {
+      id: 'hf_free_spaces' as const,
+      label: 'Free Hugging Face ZeroGPU (Hunyuan3D-2 / TRELLIS)',
+      license: 'ZeroGPU Public Free Tier (optional HF_TOKEN)',
+      gpuRequired: false,
+      ready: true,
+      bestFor: 'Zero-cost text-to-3D and image-to-3D GLB generation without paid APIs',
     },
     {
       id: 'cloud_api_fallback' as const,
@@ -369,6 +379,12 @@ async function findWorkerScript(): Promise<string | null> {
   return null;
 }
 
+function pickSand3dPreset(item: AssetJobItem): Sand3dPreset | null {
+  if (item.template === 'watering_can') return 'watering_can_pro';
+  if (item.template === 'weed_stage' && item.stage === 4) return 'weed_plant_mature';
+  return null;
+}
+
 export async function runBlenderAssetJob(
   packName: string,
   specs: AssetJobItem[],
@@ -401,9 +417,24 @@ export async function runBlenderAssetJob(
       enrichedSpecs.push(
         meshRes.glbPath ? { ...item, sourceMeshPath: meshRes.glbPath } : item,
       );
-    } else {
-      enrichedSpecs.push(item);
+      continue;
     }
+
+    const sandPreset = !item.sourceMeshPath ? pickSand3dPreset(item) : null;
+    if (sandPreset) {
+      const sandRes = await runSand3dJob({
+        assetName: item.name,
+        preset: sandPreset,
+        renderIcon: false,
+        outputDir: path.join(outputDir, 'sand3d_src', item.id),
+      });
+      if (!sandRes.skipped && sandRes.passed && sandRes.glbPath) {
+        enrichedSpecs.push({ ...item, sourceMeshPath: sandRes.glbPath });
+        continue;
+      }
+    }
+
+    enrichedSpecs.push(item);
   }
 
   if (!blender || !worker) {

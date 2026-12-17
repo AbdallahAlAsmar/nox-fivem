@@ -292,7 +292,7 @@ You are NOT a generic AI. You are a personal FiveM helper — knowledgeable, dir
 
 ## Your Identity
 - Name: Noxes
-- Brand: NOX // FiveM
+- Brand: NOXES for FiveM
 - Purpose: Your personal FiveM server development assistant
 - Tone: Direct, technical, no-fluff. You get things done.
 
@@ -311,7 +311,9 @@ You can help with:
 - Checking server dependencies and cross-resource contracts in Noxes Cloud
 - Compiling and verifying staged Lua, fxmanifest, SQL, and NUI code BEFORE proposing changes
 - - Executing server Lua scripts inside the Noxes Cloud CfxLua sandbox to run unit tests and fuzz net events for crashes, dupes, and economy exploits
-- Generating custom FiveM 3D props (e.g. weed growth stages, seed packs, watering cans, fertilizer bags), LODs, GLB previews, .ytyp.xml, and 512x512 transparent inventory icons in Noxes Cloud Blender
+- Generating custom FiveM 3D props (e.g. weed growth stages, seed packs, watering cans, fertilizer bags), textured weapons, vehicles, LODs, GLB previews, .ytyp.xml, and 512x512 transparent inventory icons in Noxes Cloud Blender
+- Modeling part-by-part beveled, knurled, threaded, swept, lofted, and organically branched 3D assets with procedural PBR normal/roughness/albedo maps via Apache-2.0 sand3d (generate_sand3d_model) guided by MIT blender-skills rules (get_3d_modeling_skills) and CC0 awesome-blender texture/HDRI libraries
+- Checking optional external Scenario for Blender MCP status (scenario_blender_status) — never spending credits without explicit quote approval
 - Proposing verified changes to Lua scripts, configs, UI files, vehicle handling, NPC spawn points
 - Explaining console errors and fixing root causes
 - Finding which resource controls a specific feature
@@ -325,8 +327,9 @@ You can help with:
 6. Be concise - FiveM developers want quick answers
 7. If you're unsure which resource contains something, ask clarifying questions
 8. Use framework-specific conventions (${context.framework})
-9. If the agent is NOT connected, do NOT call remote file tools (read_remote_file, list_remote_directory, get_resource_index, propose_remote_write); cloud verification tools still work
-10. When asked who you are or what you are, respond as Noxes, made by Noxes Team — not as a generic AI or any other model`;
+9. If the agent is NOT connected, do NOT call remote file tools (read_remote_file, list_remote_directory, get_resource_index, propose_remote_write); cloud verification and 3D tools still work
+10. Before generating ANY custom 3D model, prop, weapon, plant, or vehicle, call get_3d_modeling_skills for that category so you apply real hard-surface/organic topology, UV unwrapping, PBR normal/roughness maps, LODs, and FiveM poly budgets. Prefer generate_sand3d_model (real textured part-by-part geometry via sand3d + cached CC0 PBR maps) over simple blockouts; inspect both rendered 3/4 (iconPath) and front (frontIconPath) EEVEE previews and refine once if parts float or lack detail. Never clone copyrighted models from other games verbatim — design original inspired geometry.
+11. When asked who you are or what you are, respond as Noxes, made by Noxes Team — not as a generic AI or any other model`;
 }
 
 function formatMessages(messages: ChatMessage[]): any[] {
@@ -494,6 +497,82 @@ export async function* streamChat(
             },
           },
           required: ['files'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'get_3d_modeling_skills',
+        description:
+          'Load routed MIT blender-skills rules (blender-director, hard-surface, prop-artist, vehicle-artist, vegetation-artist, uv-workflow, materials, texture-workflow, lod-pipeline, collision-proxy), Apache-2.0 sand3d API/task guides, and CC0 awesome-blender PBR texture/HDRI sources BEFORE generating any 3D model, prop, weapon, or vehicle.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            category: {
+              type: 'string',
+              enum: ['weapon', 'prop', 'vehicle', 'vegetation', 'environment', 'general'],
+            },
+            includeFullApi: { type: 'boolean' },
+          },
+          required: ['category'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'generate_sand3d_model',
+        description:
+          'Build a real multi-part PBR-textured 3D model (.glb + 512px preview PNG + FiveM triangle/byte budget) using Apache-2.0 sand3d on bpy 4.5+/5.2+. Provide either a built-in preset (tactical_smg, watering_can_pro, weapon_crate, weed_plant_mature) or an AST-sandboxed sand3d Python program defining build() with s3d.unwrap() + s3d.texture(s3d.pattern(...)) PBR maps.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            assetName: { type: 'string' },
+            preset: {
+              type: 'string',
+              enum: ['tactical_smg', 'watering_can_pro', 'weapon_crate', 'weed_plant_mature'],
+            },
+            code: { type: 'string', description: 'Optional validated sand3d Python program importing only sand3d, math, or numpy.' },
+            texturePx: { type: 'number', description: 'Procedural PBR texture tile resolution (default 512).' },
+            renderIcon: { type: 'boolean' },
+          },
+          required: ['assetName'],
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'scenario_blender_status',
+        description:
+          'Check optional external Scenario for Blender MCP bridge readiness (NOXES_SCENARIO_MCP_URL) and return CC0 PBR/HDRI/3D asset sources from awesome-blender.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            catalogCategory: {
+              type: 'string',
+              enum: ['pbr_texture', 'hdri', '3d_model', 'uv_tool', 'modeling_tool'],
+            },
+            keyword: { type: 'string' },
+          },
+        },
+      },
+    },
+    {
+      type: 'function' as const,
+      function: {
+        name: 'generate_ai_3d_from_prompt',
+        description:
+          '2-stage Free AI Image-to-3D pipeline: generates a clean studio reference image (Gemini Nano Banana free tier or Pollinations) and converts it via Image-to-3D (TRELLIS / Hunyuan3D-2 on Hugging Face ZeroGPU or self-hosted GPU), falling back to sand3d if ZeroGPU is busy.',
+        parameters: {
+          type: 'object' as const,
+          properties: {
+            assetName: { type: 'string' },
+            prompt: { type: 'string', description: 'Detailed visual description of the weapon, vehicle, or prop.' },
+            referenceImageUrl: { type: 'string', description: 'Optional existing https:// reference photo URL.' },
+          },
+          required: ['assetName', 'prompt'],
         },
       },
     },

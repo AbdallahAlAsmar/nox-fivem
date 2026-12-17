@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowDownRight, ArrowUpRight, Check, FileCode2, GitBranch, Sparkles } from 'lucide-react';
-import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
+import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 
 const PROMPT_DEMOS = {
   claude: {
@@ -86,7 +86,6 @@ export default function Hero() {
         {/* Live Product Preview: Prompt Studio & NOXES for FiveM */}
         <LayoutGroup id="hero-preview-group">
           <motion.div
-            layout={!reduceMotion}
             initial={reduceMotion ? false : { opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.42, delay: reduceMotion ? 0 : 0.08, ease }}
@@ -106,6 +105,8 @@ export default function Hero() {
                     key={tab.id}
                     type="button"
                     role="tab"
+                    id={`hero-tab-${tab.id}`}
+                    aria-controls={`hero-panel-${tab.id}`}
                     aria-selected={isSelected}
                     onClick={() => setActiveTab(tab.id)}
                     className={`relative min-h-11 whitespace-nowrap rounded-[6px] px-2.5 py-2 text-xs font-medium transition-colors duration-150 sm:px-3 sm:py-1.5 ${
@@ -126,25 +127,36 @@ export default function Hero() {
             </div>
             <Link
               href={activeTab === 'prompt' ? '/prompt' : '/sign-up'}
-              className="group inline-flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-xs text-[#E83708] hover:underline"
+              className="group grid shrink-0 whitespace-nowrap font-mono text-xs text-[#E83708] hover:underline"
             >
-              {activeTab === 'prompt' ? 'Open Prompt Studio' : 'Create a FiveM workspace'}{' '}
-              <ArrowUpRight
-                size={12}
-                className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
-              />
+              {[
+                { id: 'prompt', label: 'Open Prompt Studio' },
+                { id: 'fivem', label: 'Create a FiveM workspace' },
+              ].map((item) => (
+                <span key={item.id} aria-hidden={activeTab !== item.id} className={`inline-flex items-center gap-1 [grid-area:1/1] ${activeTab === item.id ? 'visible' : 'invisible'}`}>
+                  {item.label}
+                  <ArrowUpRight
+                    size={12}
+                    className="transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                  />
+                </span>
+              ))}
             </Link>
           </div>
 
-          <AnimatePresence mode="wait">
-            {activeTab === 'prompt' ? (
+          {/* Both product panels reserve space so changing tabs never resizes
+              the preview, hero, or the sections below it. */}
+          <div className="grid">
               <motion.div
                 key="tab-prompt"
-                initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease }}
-                className="p-3.5 sm:p-5"
+                id="hero-panel-prompt"
+                role="tabpanel"
+                aria-labelledby="hero-tab-prompt"
+                aria-hidden={activeTab !== 'prompt'}
+                initial={false}
+                animate={{ opacity: activeTab === 'prompt' ? 1 : 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.15, ease }}
+                className={`min-w-0 p-3.5 [grid-area:1/1] sm:p-5 ${activeTab === 'prompt' ? 'visible' : 'invisible pointer-events-none'}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-[#9E988E]">Target model preview</span>
@@ -212,14 +224,16 @@ export default function Hero() {
                   })}
                 </div>
               </motion.div>
-            ) : (
               <motion.div
                 key="tab-fivem"
-                initial={reduceMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? undefined : { opacity: 0, y: -6 }}
-                transition={{ duration: 0.18, ease }}
-                className="p-3.5 sm:p-5"
+                id="hero-panel-fivem"
+                role="tabpanel"
+                aria-labelledby="hero-tab-fivem"
+                aria-hidden={activeTab !== 'fivem'}
+                initial={false}
+                animate={{ opacity: activeTab === 'fivem' ? 1 : 0 }}
+                transition={{ duration: reduceMotion ? 0 : 0.15, ease }}
+                className={`min-w-0 p-3.5 [grid-area:1/1] sm:p-5 ${activeTab === 'fivem' ? 'visible' : 'invisible pointer-events-none'}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#9E988E]">
                   <span className="flex min-w-0 items-center gap-1.5 font-mono truncate">
@@ -257,8 +271,7 @@ export default function Hero() {
                   </span>
                 </div>
               </motion.div>
-            )}
-          </AnimatePresence>
+          </div>
           </motion.div>
         </LayoutGroup>
       </div>
