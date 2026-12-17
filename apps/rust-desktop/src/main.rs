@@ -142,6 +142,7 @@ pub enum Message {
     OpenWebBilling,
     SyncCloudServers,
     CloudServersLoaded(Result<Vec<noxes_core::RemoteServer>, noxes_core::ApiError>),
+    CloudLoginSynced(String, Result<Vec<noxes_core::RemoteServer>, noxes_core::ApiError>),
     CloudChangesLoaded(Result<Vec<noxes_core::RemoteChange>, noxes_core::ApiError>),
     RefreshPlayers,
     CloudPlayersLoaded(Result<Vec<noxes_core::RemotePlayer>, noxes_core::ApiError>),
@@ -813,8 +814,14 @@ impl App {
                             );
                             let base = self.cfg.orchestrator_url.clone();
                             return Task::perform(
-                                async move { noxes_core::list_servers(&base, &tok).await },
-                                Message::CloudServersLoaded,
+                                async move {
+                                    let long_tok = noxes_core::exchange_desktop_token(&base, &tok)
+                                        .await
+                                        .unwrap_or(tok);
+                                    let srvs = noxes_core::list_servers(&base, &long_tok).await;
+                                    (long_tok, srvs)
+                                },
+                                |(t, r)| Message::CloudLoginSynced(t, r),
                             );
                         } else {
                             self.oauth_status = Some(
@@ -840,8 +847,14 @@ impl App {
                 self.oauth_status = Some("Token saved. Verifying against Noxes Cloud…".into());
                 let base = self.cfg.orchestrator_url.clone();
                 return Task::perform(
-                    async move { noxes_core::list_servers(&base, &tok).await },
-                    Message::CloudServersLoaded,
+                    async move {
+                        let long_tok = noxes_core::exchange_desktop_token(&base, &tok)
+                            .await
+                            .unwrap_or(tok);
+                        let srvs = noxes_core::list_servers(&base, &long_tok).await;
+                        (long_tok, srvs)
+                    },
+                    |(t, r)| Message::CloudLoginSynced(t, r),
                 );
             }
             Message::SignOut => {
@@ -866,6 +879,11 @@ impl App {
                         Message::CloudServersLoaded,
                     );
                 }
+            }
+            Message::CloudLoginSynced(long_tok, res) => {
+                self.cfg.auth_token = Some(long_tok);
+                self.persist_cfg();
+                return self.update(Message::CloudServersLoaded(res));
             }
             Message::CloudServersLoaded(res) => match res {
                 Ok(list) => {

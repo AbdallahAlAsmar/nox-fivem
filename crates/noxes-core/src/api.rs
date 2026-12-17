@@ -218,6 +218,24 @@ async fn check_response<T: for<'de> Deserialize<'de>>(res: reqwest::Response) ->
     })
 }
 
+#[derive(Debug, Clone, Deserialize)]
+struct DesktopTokenResponse {
+    token: String,
+}
+
+/// Exchange a short-lived Clerk JWT (60s TTL) for a persistent `nox_live_...` desktop token.
+pub async fn exchange_desktop_token(base_url: &str, clerk_jwt: &str) -> Result<String, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(15)?
+        .post(format!("{base}/api/desktop-token"))
+        .bearer_auth(clerk_jwt.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    let parsed: DesktopTokenResponse = check_response(res).await?;
+    Ok(parsed.token)
+}
+
 pub async fn list_servers(base_url: &str, token: &str) -> Result<Vec<RemoteServer>, ApiError> {
     let base = normalize_api_base(base_url)?;
     let res = http_client(20)?

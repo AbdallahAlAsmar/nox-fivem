@@ -47,6 +47,25 @@ export async function registerRoutes(fastify: FastifyInstance) {
   await fastify.register(registerResourceRoutes);
   await fastify.register(registerPromptRoutes);
 
+  // Exchange a short-lived (60s) Clerk JWT for a persistent desktop API key (`nox_live_...`).
+  fastify.post('/api/desktop-token', async (request, reply) => {
+    const user = requireAuth(request);
+    if (!user.appId) {
+      return reply.status(401).send({ error: 'Authenticated user record required' });
+    }
+    const rawToken = `nox_live_${crypto.randomBytes(32).toString('hex')}`;
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    await prisma.apiKey.create({
+      data: {
+        userId: user.appId,
+        name: 'NOXES Desktop',
+        tokenHash,
+        prefix: rawToken.slice(0, 16),
+      },
+    });
+    return { token: rawToken };
+  });
+
   // Zod .parse() throws ZodError on bad input; without this handler Fastify
   // would surface it as a 500. Map it to 400 with the first issue message.
   fastify.setErrorHandler((error, _request, reply) => {

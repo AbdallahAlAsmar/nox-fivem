@@ -12,7 +12,8 @@ pub mod verifier;
 pub mod ws_agent;
 
 pub use api::{
-    create_server, create_thread, get_thread_messages, list_changes, list_players, list_servers,
+    create_server, create_thread, exchange_desktop_token, get_thread_messages, list_changes,
+    list_players, list_servers,
     list_threads, mint_session_token, send_chat_message, ApiError, ChatMessageDto, ChatResponse,
     ChatThread, CreatedServer, RemoteChange, RemotePlayer, RemoteServer,
 };

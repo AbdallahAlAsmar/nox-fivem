@@ -120,52 +120,67 @@ pub async fn await_oauth_callback(port: u16, timeout: Duration) -> Result<String
             )
         })?;
 
-    let (mut socket, _) = tokio::time::timeout(timeout, listener.accept())
-        .await
-        .map_err(|_| "Timed out waiting for browser sign-in callback".to_string())?
-        .map_err(|e| format!("OAuth accept failed: {e}"))?;
+    let deadline = tokio::time::Instant::now() + timeout;
+    loop {
+        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+        if remaining.is_zero() {
+            return Err("Timed out waiting for browser sign-in callback".to_string());
+        }
+        let (mut socket, _) = tokio::time::timeout(remaining, listener.accept())
+            .await
+            .map_err(|_| "Timed out waiting for browser sign-in callback".to_string())?
+            .map_err(|e| format!("OAuth accept failed: {e}"))?;
 
-    let mut buf = vec![0u8; 8192];
-    let n = socket
-        .read(&mut buf)
-        .await
-        .map_err(|e| format!("OAuth read failed: {e}"))?;
-    let req = String::from_utf8_lossy(&buf[..n]);
-    let path_and_query = req
-        .lines()
-        .next()
-        .and_then(|line| line.split_whitespace().nth(1))
-        .unwrap_or("/")
-        .to_string();
+        let mut buf = vec![0u8; 8192];
+        let n = socket
+            .read(&mut buf)
+            .await
+            .map_err(|e| format!("OAuth read failed: {e}"))?;
+        if n == 0 {
+            continue; // ignore speculative browser preconnects
+        }
+        let req = String::from_utf8_lossy(&buf[..n]);
+        let path_and_query = req
+            .lines()
+            .next()
+            .and_then(|line| line.split_whitespace().nth(1))
+            .unwrap_or("/")
+            .to_string();
 
-    let body = r##"<!DOCTYPE html>
+        if !path_and_query.starts_with("/callback") {
+            let _ = socket
+                .write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                .await;
+            let _ = socket.shutdown().await;
+            continue;
+        }
+
+        let body = r##"<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>NOXES Desktop</title>
 <style>
-  body{font-family:'Space Grotesk',system-ui,sans-serif;background:#0b0c0e;color:#f4f1e9;display:flex;
+  body{font-family:'Inter',system-ui,sans-serif;background:#111315;color:#F4F1E9;display:flex;
   align-items:center;justify-content:center;min-height:100vh;margin:0}
-  .box{max-width:380px;padding:28px 32px;border:1px solid #22262b;background:#14171a;border-radius:8px}
-  .brand{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-weight:700;letter-spacing:.08em;font-size:13px}
-  h1{font-size:18px;font-weight:600;margin:0 0 8px;color:#f4f1e9}
-  p{color:#9e988e;font-size:13px;line-height:1.55;margin:0}
+  .box{max-width:400px;padding:28px 32px;border:1px solid #414548;background:#181A1D;border-radius:8px}
+  .brand{display:flex;align-items:center;gap:10px;margin-bottom:16px;font-weight:700;letter-spacing:.10em;font-size:14px;color:#E83708}
+  h1{font-size:18px;font-weight:600;margin:0 0 8px;color:#F4F1E9}
+  p{color:#E2DCCE;font-size:13px;line-height:1.55;margin:0}
 </style></head>
 <body><div class="box">
-  <div class="brand">
-    <svg width="20" height="20" viewBox="0 0 128 128" fill="none"><g stroke="#414548" stroke-linecap="square" stroke-width="6" transform="translate(3 3)"><path d="M42 17H27a4 4 0 0 0-4 4v15M86 17h15a4 4 0 0 1 4 4v15M105 86v15a4 4 0 0 1-4 4H86M42 105H27a4 4 0 0 1-4-4V86"/></g><path d="M39 87V41l50 46V41" stroke="#E83708" stroke-linecap="square" stroke-linejoin="miter" stroke-width="9"/><circle cx="89" cy="41" r="5" fill="#E83708"/></svg>
-    <span>NOXES</span>
-  </div>
+  <div class="brand">NOXES &middot; WORLDS IN MOTION</div>
   <h1>Signed in to Desktop</h1>
   <p>Your session was handed back to NOXES for FiveM. You can safely close this browser tab.</p>
 </div></body></html>"##;
 
-    let response = format!(
-        "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-        body.len(),
-        body
-    );
-    let _ = socket.write_all(response.as_bytes()).await;
-    let _ = socket.shutdown().await;
+        let response = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+            body.len(),
+            body
+        );
+        let _ = socket.write_all(response.as_bytes()).await;
+        let _ = socket.shutdown().await;
 
-    Ok(format!("http://127.0.0.1:{port}{path_and_query}"))
+        return Ok(format!("http://127.0.0.1:{port}{path_and_query}"));
+    }
 }
 
 /// Extract a query parameter (e.g. `token` or `__clerk_status`) from callback URL.

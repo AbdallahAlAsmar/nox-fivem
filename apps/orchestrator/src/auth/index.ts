@@ -1,6 +1,8 @@
 import { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { verifyToken as clerkVerifyToken } from '@clerk/backend';
+import * as crypto from 'crypto';
 import fp from 'fastify-plugin';
+import { prisma } from '@fivem-ai/db';
 import { resolveUser } from './provisioning';
 import { isUsableClerkSecret, verifySessionWithJwks } from './clerkJwt';
 
@@ -80,6 +82,31 @@ export function authAllowAnon(): boolean {
  * that authenticate outside the preHandler hook (e.g. WS upgrades).
  */
 export async function verifyBearerToken(token: string): Promise<AuthUser | null> {
+  return verifyTokenOrApiKey(token);
+}
+
+async function verifyDesktopApiKey(token: string): Promise<AuthUser | null> {
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  try {
+    const row = await prisma.apiKey.findFirst({
+      where: { tokenHash, revokedAt: null },
+      include: { user: true },
+    });
+    if (!row?.user) return null;
+    void prisma.apiKey
+      .update({ where: { id: row.id }, data: { lastUsedAt: new Date() } })
+      .catch(() => {});
+    return resolveUser(row.user.clerkUserId, row.user.email);
+  } catch (err) {
+    console.error('[auth] Desktop API key lookup failed:', (err as Error)?.message || err);
+    return null;
+  }
+}
+
+async function verifyTokenOrApiKey(token: string): Promise<AuthUser | null> {
+  if (token.startsWith('nox_live_')) {
+    return verifyDesktopApiKey(token);
+  }
   return verifyClerkToken(token);
 }
 
@@ -149,7 +176,7 @@ async function authHook(request: FastifyRequest, reply: FastifyReply) {
     return reply.status(401).send({ error: 'Invalid Authorization header format' });
   }
 
-  const user = await verifyClerkToken(authHeader.slice(7).trim());
+  const user = await verifyTokenOrApiKey(authHeader.slice(7).trim());
   if (!user) {
     return reply.status(401).send({ error: 'Invalid or expired token' });
   }

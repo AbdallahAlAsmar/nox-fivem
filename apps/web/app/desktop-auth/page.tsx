@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuth, useUser } from '@clerk/nextjs';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
@@ -22,9 +22,10 @@ function DesktopAuthInner() {
   const [status, setStatus] = useState<'loading' | 'ready' | 'redirecting' | 'error'>('loading');
   const [callbackUrl, setCallbackUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const didRedirectRef = useRef(false);
 
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isLoaded || didRedirectRef.current) return;
     if (!isSignedIn) {
       const target = `/desktop-auth?port=${port}${state ? `&state=${encodeURIComponent(state)}` : ''}`;
       router.replace(`/sign-in?redirect_url=${encodeURIComponent(target)}`);
@@ -44,7 +45,8 @@ function DesktopAuthInner() {
         if (email) q.set('email', email);
         // Strictly pinned to localhost loopback — never redirects off-device.
         const url = `http://127.0.0.1:${port}/callback?${q.toString()}`;
-        if (cancelled) return;
+        if (cancelled || didRedirectRef.current) return;
+        didRedirectRef.current = true;
         setCallbackUrl(url);
         setStatus('redirecting');
         window.location.href = url;
