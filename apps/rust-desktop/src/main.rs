@@ -125,7 +125,8 @@ pub enum Message {
     ChatReplyFinished(Result<(String, String, String), noxes_core::ApiError>),
     // Verify / Git / Console / Assets
     RunVerifyServer,
-    VerifyFinished(Vec<noxes_core::VerificationReport>),
+    VerifyPrepared(Vec<PathBuf>),
+    VerifyStepDone(Option<noxes_core::VerificationReport>),
     RefreshGit,
     ToggleAdvancedSettings,
     CreateCheckpoint,
@@ -205,6 +206,9 @@ struct App {
     // Tools
     verify_reports: Vec<noxes_core::VerificationReport>,
     verifying: bool,
+    verify_queue: Vec<PathBuf>,
+    verify_total: usize,
+    verify_current: Option<String>,
     advanced_settings_open: bool,
     git_summary: String,
     git_commits: Vec<String>,
@@ -288,6 +292,9 @@ impl App {
                 chat_messages: Vec::new(),
                 verify_reports: Vec::new(),
                 verifying: false,
+                verify_queue: Vec::new(),
+                verify_total: 0,
+                verify_current: None,
                 advanced_settings_open: false,
                 git_summary: "Click Refresh to inspect local git status.".to_string(),
                 git_commits: Vec::new(),
@@ -712,18 +719,63 @@ impl App {
                 };
                 let srv_path = srv.path.clone();
                 self.verifying = true;
+                self.verify_reports.clear();
+                self.verify_queue.clear();
+                self.verify_total = 0;
+                self.verify_current = None;
                 return Task::perform(
                     async move {
-                        tokio::task::spawn_blocking(move || verify_server_path(&srv_path))
+                        tokio::task::spawn_blocking(move || scan_verify_paths(&srv_path))
                             .await
                             .unwrap_or_default()
                     },
-                    Message::VerifyFinished,
+                    Message::VerifyPrepared,
                 );
             }
-            Message::VerifyFinished(reports) => {
-                self.verifying = false;
-                self.verify_reports = reports;
+            Message::VerifyPrepared(paths) => {
+                if paths.is_empty() {
+                    self.verifying = false;
+                    self.verify_current = None;
+                    return Task::none();
+                }
+                self.verify_total = paths.len();
+                self.verify_queue = paths;
+                let next = self.verify_queue.remove(0);
+                self.verify_current = next
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .map(|s| s.to_string());
+                return Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || noxes_core::verify_resource(&next))
+                            .await
+                            .ok()
+                    },
+                    Message::VerifyStepDone,
+                );
+            }
+            Message::VerifyStepDone(report) => {
+                if let Some(r) = report {
+                    self.verify_reports.push(r);
+                }
+                if self.verify_queue.is_empty() {
+                    self.verifying = false;
+                    self.verify_current = None;
+                    return Task::none();
+                }
+                let next = self.verify_queue.remove(0);
+                self.verify_current = next
+                    .file_name()
+                    .and_then(|s| s.to_str())
+                    .map(|s| s.to_string());
+                return Task::perform(
+                    async move {
+                        tokio::task::spawn_blocking(move || noxes_core::verify_resource(&next))
+                            .await
+                            .ok()
+                    },
+                    Message::VerifyStepDone,
+                );
             }
             Message::ToggleAdvancedSettings => {
                 self.advanced_settings_open = !self.advanced_settings_open;
@@ -1342,7 +1394,13 @@ impl App {
                 signed_in: self.is_signed_in(),
                 has_server: selected_srv.is_some(),
             }),
-            Page::Errors => views::errors::view(&self.verify_reports),
+            Page::Errors => views::errors::view(
+                &self.verify_reports,
+                self.verifying,
+                self.verify_reports.len(),
+                self.verify_total,
+                self.verify_current.as_deref(),
+            ),
             Page::Console => views::console::view(
                 &self.console_log_path,
                 &self.console_lines,
@@ -1390,6 +1448,17 @@ impl App {
             }),
         }
     }
+}
+
+fn scan_verify_paths(srv_path: &str) -> Vec<PathBuf> {
+    let Ok(scan) = noxes_core::Scanner::new(PathBuf::from(srv_path)).scan_all() else {
+        return Vec::new();
+    };
+    scan.resources
+        .into_iter()
+        .take(15)
+        .map(|r| Path::new(srv_path).join(r.relative_path))
+        .collect()
 }
 
 fn verify_server_path(srv_path: &str) -> Vec<noxes_core::VerificationReport> {

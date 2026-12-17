@@ -5,10 +5,16 @@ use crate::theme;
 use crate::widgets;
 use crate::Message;
 use iced::font::Weight;
-use iced::widget::{button, column, container, row, scrollable, text, Space};
-use iced::{Alignment, Element, Length};
+use iced::widget::{button, column, container, progress_bar, row, scrollable, text, Space};
+use iced::{Alignment, Background, Border, Element, Length};
 
-pub fn view<'a>(reports: &'a [noxes_core::VerificationReport]) -> Element<'a, Message> {
+pub fn view<'a>(
+    reports: &'a [noxes_core::VerificationReport],
+    verifying: bool,
+    done: usize,
+    total: usize,
+    current_resource: Option<&'a str>,
+) -> Element<'a, Message> {
     let total_errors: usize = reports
         .iter()
         .flat_map(|r| &r.diagnostics)
@@ -31,15 +37,23 @@ pub fn view<'a>(reports: &'a [noxes_core::VerificationReport]) -> Element<'a, Me
             button(
                 row![
                     icons::render(Icon::Shield, theme::CANVAS, 14.0),
-                    text("Run verification")
-                        .size(13)
-                        .font(theme::sans(Weight::Medium))
-                        .color(theme::CANVAS),
+                    text(if verifying {
+                        if total > 0 {
+                            format!("Verifying {done}/{total}…")
+                        } else {
+                            "Scanning…".to_string()
+                        }
+                    } else {
+                        "Run verification".to_string()
+                    })
+                    .size(13)
+                    .font(theme::sans(Weight::Medium))
+                    .color(theme::CANVAS),
                 ]
                 .spacing(7)
                 .align_y(Alignment::Center),
             )
-            .on_press(Message::RunVerifyServer)
+            .on_press_maybe((!verifying).then_some(Message::RunVerifyServer))
             .padding([8, 14])
             .style(|_, s| theme::btn_primary(s)),
         ]
@@ -48,7 +62,54 @@ pub fn view<'a>(reports: &'a [noxes_core::VerificationReport]) -> Element<'a, Me
     .spacing(18)
     .width(Length::Fill);
 
-    if reports.is_empty() {
+    if verifying {
+        let ratio = if total > 0 {
+            (done as f32 / total as f32).clamp(0.0, 1.0)
+        } else {
+            0.05
+        };
+        let pct = (ratio * 100.0).round() as usize;
+        let label = match current_resource {
+            Some(name) if total > 0 => format!("Verifying {done} / {total} resources ({pct}%) · checking {name}"),
+            _ if total > 0 => format!("Verifying {done} / {total} resources ({pct}%)…"),
+            _ => "Scanning FiveM resources…".to_string(),
+        };
+        content = content.push(
+            container(
+                column![
+                    row![
+                        text(label)
+                            .size(13)
+                            .font(theme::sans(Weight::Medium))
+                            .color(theme::TEXT),
+                        Space::new().width(Length::Fill),
+                        text(format!("{pct}%"))
+                            .size(12)
+                            .font(theme::mono(Weight::Medium))
+                            .color(theme::ACCENT),
+                    ]
+                    .align_y(Alignment::Center),
+                    progress_bar(0.0..=1.0, ratio)
+                        .girth(8.0)
+                        .style(|_| progress_bar::Style {
+                            background: Background::Color(theme::CANVAS),
+                            bar: Background::Color(theme::ACCENT),
+                            border: Border {
+                                color: theme::BORDER,
+                                width: 1.0,
+                                radius: 4.0.into(),
+                            },
+                        }),
+                ]
+                .spacing(8),
+            )
+            .padding(16)
+            .width(Length::Fill)
+            .style(|_| theme::card(theme::SURFACE, 8.0)),
+        );
+    }
+
+    if reports.is_empty() && !verifying {
         content = content.push(widgets::empty_state(
             Icon::Errors,
             "No verification run yet",
