@@ -89,45 +89,93 @@ function parse(raw: string) {
   if (typeof value.prompt !== 'string' || !value.prompt.trim()) throw new Error('The model did not return an optimized prompt.');
   return { status, message, result: { prompt: value.prompt.slice(0, 120_000), files: cleanFiles(value.files), ...(typeof value.notes === 'string' ? { notes: value.notes.slice(0, 4_000) } : {}) } };
 }
-async function generate(turns: Turn[], withFiles: boolean, grillMe = false) {
+async function readModelStream(response: Response, controller: AbortController, idleTimeoutMs: number): Promise<{ content: string; finishReason: string | null }> {
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('text/event-stream') || !response.body) {
+    const body = await response.json().catch(() => null) as any;
+    if (!response.ok) throw new Error(typeof body?.error?.message === 'string' ? body.error.message : 'Provider returned ' + response.status);
+    const choice = body?.choices?.[0];
+    const content = choice?.message?.content;
+    if (typeof content !== 'string') throw new Error('The model returned an empty response.');
+    return { content, finishReason: typeof choice?.finish_reason === 'string' ? choice.finish_reason : null };
+  }
+  if (!response.ok) {
+    const text = await response.text().catch(() => '');
+    throw new Error(text.slice(0, 300) || 'Provider returned ' + response.status);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '', content = '', finishReason: string | null = null;
+  let idleTimer: ReturnType<typeof setTimeout> | null = null;
+  const resetIdle = () => {
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => controller.abort(new DOMException('Model stream stalled', 'TimeoutError')), idleTimeoutMs);
+  };
+  resetIdle();
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      resetIdle();
+      buffer += decoder.decode(value, { stream: true });
+      let newlineIndex: number;
+      while ((newlineIndex = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, newlineIndex).trim();
+        buffer = buffer.slice(newlineIndex + 1);
+        if (!line.startsWith('data:')) continue;
+        const payload = line.slice(5).trim();
+        if (!payload || payload === '[DONE]') continue;
+        try {
+          const chunk = JSON.parse(payload) as any;
+          if (chunk?.error?.message) throw new Error(String(chunk.error.message));
+          const choice = chunk?.choices?.[0];
+          if (typeof choice?.delta?.content === 'string') content += choice.delta.content;
+          else if (typeof choice?.message?.content === 'string') content += choice.message.content;
+          if (typeof choice?.finish_reason === 'string') finishReason = choice.finish_reason;
+        } catch (err) {
+          if (err instanceof Error && !err.message.includes('JSON')) throw err;
+        }
+      }
+    }
+  } finally {
+    if (idleTimer) clearTimeout(idleTimer);
+    reader.releaseLock();
+  }
+  if (!content) throw new Error('The model returned an empty response.');
+  return { content, finishReason };
+}
+
+async function generate(turns: Turn[], withFiles: boolean, grillMe = false, budgetMs = 52_000) {
   const key = process.env.OMNIROUTE_API_KEY;
   const base = process.env.PROMPT_AI_BASE_URL || process.env.OMNIROUTE_BASE_URL || 'http://host.docker.internal:3101/v1';
   if (!key) throw new Error('Prompt generation is not configured.');
-  // The Vercel proxy deliberately stops waiting after 55 seconds. Keep all model
-  // attempts inside one budget so a late fallback cannot save a result after the
-  // browser has already received an unavailable error.
-  const deadline = Date.now() + 52_000;
+  const deadline = Date.now() + budgetMs;
   const models = [...new Set([process.env.PROMPT_AI_PRIMARY_MODEL || 'free-router', process.env.PROMPT_AI_FALLBACK_MODEL || 'auto'])];
   let failure: unknown;
-  for (const model of models) {
+  for (const [index, model] of models.entries()) {
     const remaining = deadline - Date.now();
     if (remaining < 8_000) break;
-    // Every attempt gets the full remaining window. Switching models only pays
-    // off after a fast failure (bad provider, 4xx); a slow attempt that gets
-    // cut short would leave the fallback far too little time to finish a long
-    // output, so burning the budget on two half-attempts guarantees a 502.
-    const timeout = remaining - 2_000;
+    // Reserve ~35% of the budget for the fallback model if multiple models exist,
+    // so a stalled primary model does not starve the fallback.
+    const cap = models.length > 1 && index === 0 ? Math.floor(budgetMs * 0.65) : remaining - 2_000;
+    const timeout = Math.min(remaining - 2_000, cap);
     if (timeout < 6_000) break;
+    const controller = new AbortController();
+    const overallTimer = setTimeout(() => controller.abort(new DOMException('Model request timed out', 'TimeoutError')), timeout);
     try {
-      // 4096 is the widest cap that strict providers still accept. A complete
-      // response with files needs room for prompt + 3 files (up to 200 words
-      // each) inside one JSON object — 2800 truncated it mid-JSON and made
-      // every attempt fail with "unreadable response".
       const response = await fetch(base.replace(/\/$/, '') + '/chat/completions', {
         method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: systemPrompt(withFiles, grillMe) }, ...turns], temperature: 0.4, max_tokens: 4096 }),
-        signal: AbortSignal.timeout(timeout),
+        body: JSON.stringify({ model, messages: [{ role: 'system', content: systemPrompt(withFiles, grillMe) }, ...turns], temperature: 0.4, max_tokens: 4096, stream: true }),
+        signal: controller.signal,
       });
-      const body = await response.json().catch(() => null) as any;
-      if (!response.ok) throw new Error(typeof body?.error?.message === 'string' ? body.error.message : 'Provider returned ' + response.status);
-      const choice = body?.choices?.[0];
-      const content = choice?.message?.content;
-      if (typeof content !== 'string') throw new Error('The model returned an empty response.');
-      if (choice?.finish_reason === 'length') throw new Error('The model ran out of tokens before finishing the response.');
+      const { content, finishReason } = await readModelStream(response, controller, Math.min(45_000, timeout));
+      if (finishReason === 'length') throw new Error('The model ran out of tokens before finishing the response.');
       return { ...parse(content), model };
     } catch (error) {
       failure = error;
       console.warn('[prompt] model failed:', model, error instanceof Error ? error.message : error);
+    } finally {
+      clearTimeout(overallTimer);
     }
   }
   const detail = failure instanceof Error
@@ -142,7 +190,7 @@ function readHistory(value: unknown): Array<Turn & { result?: any }> {
 }
 function historyTurns(entries: Array<Turn & { result?: any }>): Turn[] {
   const last = entries.map((entry) => Boolean(entry.result)).lastIndexOf(true);
-  return entries.map((entry, index) => ({ role: entry.role, content: entry.content + (index === last && entry.result ? '\nPrevious generated result:\n' + JSON.stringify(entry.result).slice(0, 100_000) : '') }));
+  return entries.map((entry, index) => ({ role: entry.role, content: entry.content + (index === last && entry.result ? '\nPrevious generated result:\n' + JSON.stringify(entry.result).slice(0, 16_000) : '') }));
 }
 async function optionalUser(request: FastifyRequest) {
   const header = request.headers.authorization;
@@ -153,11 +201,50 @@ async function optionalUser(request: FastifyRequest) {
   return user;
 }
 function getIp(request: FastifyRequest) { const value = request.headers['x-forwarded-for']; return (Array.isArray(value) ? value[0] : value?.split(',')[0])?.trim() || request.ip; }
+function guestFingerprint(ip: string) {
+  const salt = process.env.PROMPT_RATE_LIMIT_SALT || process.env.CLERK_SECRET_KEY || 'noxes-prompt-development-only';
+  return createHash('sha256').update(salt + ':' + ip).digest('hex');
+}
 async function consumeGuest(ip: string) {
-  const day = new Date().toISOString().slice(0, 10), salt = process.env.PROMPT_RATE_LIMIT_SALT || process.env.CLERK_SECRET_KEY || 'noxes-prompt-development-only';
-  const fingerprint = createHash('sha256').update(salt + ':' + ip).digest('hex');
+  const day = new Date().toISOString().slice(0, 10);
+  const fingerprint = guestFingerprint(ip);
   const usage = await prisma.promptAnonymousUsage.upsert({ where: { fingerprint_day: { fingerprint, day } }, create: { id: randomUUID(), fingerprint, day, count: 1 }, update: { count: { increment: 1 } }, select: { count: true } });
   return { allowed: usage.count <= 5, remaining: Math.max(0, 5 - usage.count), resetAt: day + 'T23:59:59.999Z' };
+}
+
+type PromptJob = {
+  id: string;
+  ownerKey: string;
+  status: 'pending' | 'complete' | 'failed';
+  createdAt: number;
+  data?: Record<string, unknown>;
+  error?: string;
+  statusCode?: number;
+};
+const PROMPT_JOB_TTL_MS = 15 * 60_000;
+const promptJobs = new Map<string, PromptJob>();
+
+function prunePromptJobs() {
+  const now = Date.now();
+  for (const [id, job] of promptJobs) {
+    if (now - job.createdAt > PROMPT_JOB_TTL_MS) promptJobs.delete(id);
+  }
+  while (promptJobs.size > 500) {
+    const oldest = promptJobs.keys().next().value;
+    if (!oldest) break;
+    promptJobs.delete(oldest);
+  }
+}
+
+function formatGenerateError(error: unknown) {
+  const detail = error instanceof Error ? error.message : '';
+  const status = (error as any)?.statusCode || (detail.includes('not configured') ? 503 : 502);
+  const message = status === 502
+    ? (detail.includes('took too long')
+      ? 'Prompt generation took too long for this request. Try a shorter description, or ask for fewer files, then try again.'
+      : 'Prompt generation is temporarily unavailable. Please try again shortly.')
+    : detail;
+  return { status, message };
 }
 
 export async function registerPromptRoutes(fastify: FastifyInstance) {
@@ -167,6 +254,7 @@ export async function registerPromptRoutes(fastify: FastifyInstance) {
       const message = typeof body.message === 'string' ? body.message.trim() : '';
       const conversationId = typeof body.conversationId === 'string' ? body.conversationId : null;
       const grillMe = body.grillMe === true;
+      const useAsync = body.async === true;
       if (!message) return reply.code(400).send({ error: 'Describe what you want the prompt to do.' });
       if (message.length > MAX_MESSAGE) return reply.code(413).send({ error: 'Keep each message under 12,000 characters.' });
       let conversation: any = null, imported: Array<Turn & { result?: any }> = [], turns: Turn[] = [], remaining: number | null = null;
@@ -176,7 +264,7 @@ export async function registerPromptRoutes(fastify: FastifyInstance) {
           if (!conversation) return reply.code(404).send({ error: 'Conversation not found.' });
           const messages = await prisma.promptMessage.findMany({ where: { conversationId }, orderBy: { createdAt: 'asc' }, take: 24 });
           const last = messages.map((entry) => entry.result !== null).lastIndexOf(true);
-          turns = messages.map((entry, index) => ({ role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const, content: entry.content + (index === last && entry.result ? '\nPrevious generated result:\n' + JSON.stringify(entry.result).slice(0, 100_000) : '') }));
+          turns = messages.map((entry, index) => ({ role: entry.role === 'assistant' ? 'assistant' as const : 'user' as const, content: entry.content + (index === last && entry.result ? '\nPrevious generated result:\n' + JSON.stringify(entry.result).slice(0, 16_000) : '') }));
         } else { imported = readHistory(body.history); turns = historyTurns(imported); }
       } else {
         const quota = await consumeGuest(getIp(request));
@@ -184,26 +272,61 @@ export async function registerPromptRoutes(fastify: FastifyInstance) {
         remaining = quota.remaining; imported = readHistory(body.history); turns = historyTurns(imported);
       }
       turns.push({ role: 'user', content: message });
-      const generated = await generate(turns.slice(-13), Boolean(user), grillMe);
-      const result = generated.result && user ? generated.result : generated.result ? { ...generated.result, files: [] } : null;
-      if (user) await prisma.$transaction(async (tx) => {
-        const saved = conversation ?? await tx.promptConversation.create({ data: { userId: user.userId, title: makeTitle(imported.find((entry) => entry.role === 'user')?.content || message) } });
-        if (!conversation && imported.length) for (const [index, entry] of imported.entries()) await tx.promptMessage.create({ data: { conversationId: saved.id, role: entry.role, content: entry.content, ...(entry.result ? { result: entry.result as Prisma.InputJsonValue } : {}), createdAt: new Date(Date.now() + index) } });
-        await tx.promptMessage.create({ data: { conversationId: saved.id, role: 'user', content: message } });
-        await tx.promptMessage.create({ data: { conversationId: saved.id, role: 'assistant', content: generated.message, ...(result ? { result: result as Prisma.InputJsonValue } : {}) } });
-        await tx.promptConversation.update({ where: { id: saved.id }, data: { updatedAt: new Date() } }); conversation = saved;
-      });
-      return { message: generated.message, status: generated.status, result, model: generated.model, conversationId: conversation?.id ?? null, remaining };
+
+      const executeAndSave = async (budgetMs: number) => {
+        const generated = await generate(turns.slice(-13), Boolean(user), grillMe, budgetMs);
+        const result = generated.result && user ? generated.result : generated.result ? { ...generated.result, files: [] } : null;
+        if (user) await prisma.$transaction(async (tx) => {
+          const saved = conversation ?? await tx.promptConversation.create({ data: { userId: user.userId, title: makeTitle(imported.find((entry) => entry.role === 'user')?.content || message) } });
+          if (!conversation && imported.length) for (const [index, entry] of imported.entries()) await tx.promptMessage.create({ data: { conversationId: saved.id, role: entry.role, content: entry.content, ...(entry.result ? { result: entry.result as Prisma.InputJsonValue } : {}), createdAt: new Date(Date.now() + index) } });
+          await tx.promptMessage.create({ data: { conversationId: saved.id, role: 'user', content: message } });
+          await tx.promptMessage.create({ data: { conversationId: saved.id, role: 'assistant', content: generated.message, ...(result ? { result: result as Prisma.InputJsonValue } : {}) } });
+          await tx.promptConversation.update({ where: { id: saved.id }, data: { updatedAt: new Date() } }); conversation = saved;
+        });
+        return { message: generated.message, status: generated.status, result, model: generated.model, conversationId: conversation?.id ?? null, remaining };
+      };
+
+      if (useAsync) {
+        prunePromptJobs();
+        const jobId = randomUUID();
+        const ownerKey = user ? `user:${user.userId}` : `guest:${guestFingerprint(getIp(request))}`;
+        const job: PromptJob = { id: jobId, ownerKey, status: 'pending', createdAt: Date.now() };
+        promptJobs.set(jobId, job);
+        void executeAndSave(180_000)
+          .then((data) => {
+            job.status = 'complete';
+            job.data = data;
+          })
+          .catch((error) => {
+            request.log.error({ err: error }, 'async prompt generation failed');
+            const formatted = formatGenerateError(error);
+            job.status = 'failed';
+            job.statusCode = formatted.status;
+            job.error = formatted.message;
+          });
+        return reply.code(202).send({ jobId, status: 'pending' });
+      }
+
+      return await executeAndSave(52_000);
     } catch (error) {
       request.log.error({ err: error }, 'prompt generation failed');
-      const detail = error instanceof Error ? error.message : '';
-      const status = (error as any)?.statusCode || (detail.includes('not configured') ? 503 : 502);
-      const message = status === 502
-        ? (detail.includes('took too long')
-          ? 'Prompt generation took too long for this request. Try a shorter description, or ask for fewer files, then try again.'
-          : 'Prompt generation is temporarily unavailable. Please try again shortly.')
-        : detail;
-      return reply.code(status).send({ error: message });
+      const formatted = formatGenerateError(error);
+      return reply.code(formatted.status).send({ error: formatted.message });
+    }
+  });
+  fastify.get('/api/prompt/jobs/:id', async (request, reply) => {
+    try {
+      const user = await optionalUser(request);
+      const { id } = request.params as { id: string };
+      const job = promptJobs.get(id);
+      const ownerKey = user ? `user:${user.userId}` : `guest:${guestFingerprint(getIp(request))}`;
+      if (!job || job.ownerKey !== ownerKey) return reply.code(404).send({ error: 'Prompt generation job not found.' });
+      if (job.status === 'pending') return { jobId: job.id, status: 'pending', jobStatus: 'pending' };
+      if (job.status === 'failed') return reply.code(job.statusCode || 502).send({ error: job.error || 'Prompt generation failed.' });
+      return { jobId: job.id, ...(job.data || {}), jobStatus: 'complete' };
+    } catch (error) {
+      const formatted = formatGenerateError(error);
+      return reply.code(formatted.status).send({ error: formatted.message });
     }
   });
   fastify.get('/api/prompt/conversations', async (request, reply) => {

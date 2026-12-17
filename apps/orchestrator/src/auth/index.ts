@@ -52,10 +52,13 @@ const PUBLIC_ROUTES = new Set([
 
 // GET /api/resources/catalog/:slug
 const CATALOG_SLUG_PATTERN = /^\/api\/resources\/catalog\/[^/]+$/;
+// GET /api/prompt/jobs/:id (checked per-job in promptRoutes via userId or guest fingerprint)
+const PROMPT_JOB_PATTERN = /^\/api\/prompt\/jobs\/[^/]+$/;
 
 function isPublicPath(method: string, pathname: string): boolean {
   if (PUBLIC_ROUTES.has(`${method} ${pathname}`)) return true;
   if (method === 'GET' && CATALOG_SLUG_PATTERN.test(pathname)) return true;
+  if (method === 'GET' && PROMPT_JOB_PATTERN.test(pathname)) return true;
   return false;
 }
 

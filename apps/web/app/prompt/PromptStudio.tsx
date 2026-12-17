@@ -499,12 +499,58 @@ export default function PromptStudio() {
         body: JSON.stringify({
           message: payloadMessage,
           grillMe: isGrillMe,
+          async: true,
           conversationId,
           history: conversationId ? undefined : messages.map(({ role, content, result }) => ({ role, content, result })),
         }),
       });
-      const data = await response.json().catch(() => ({} as Record<string, any>));
-      if (!response.ok) {
+      let data = await response.json().catch(() => ({} as Record<string, any>));
+      if (response.status === 202 && typeof data.jobId === 'string') {
+        const jobId = data.jobId;
+        const pollDeadline = Date.now() + 195_000;
+        let transientErrors = 0;
+        while (true) {
+          if (controller.signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          if (Date.now() > pollDeadline) {
+            throw new Error('Prompt generation took too long for this request. Try a shorter description, or ask for fewer files, then try again.');
+          }
+          await new Promise<void>((resolve, reject) => {
+            const onAbort = () => {
+              clearTimeout(timer);
+              reject(new DOMException('Aborted', 'AbortError'));
+            };
+            const timer = setTimeout(() => {
+              controller.signal.removeEventListener('abort', onAbort);
+              resolve();
+            }, 1500);
+            controller.signal.addEventListener('abort', onAbort, { once: true });
+          });
+          const pollResponse = await fetch(`/api/prompt/jobs/${encodeURIComponent(jobId)}`, {
+            cache: 'no-store',
+            signal: controller.signal,
+          });
+          const pollData = await pollResponse.json().catch(() => ({} as Record<string, any>));
+          if (pollResponse.status === 503 && transientErrors < 3) {
+            transientErrors++;
+            continue;
+          }
+          if (!pollResponse.ok) {
+            if (pollResponse.status === 429) {
+              throw new Error(pollData.error || 'Rate limit reached — please wait a moment and try again.');
+            }
+            if (pollResponse.status >= 500) {
+              throw new Error(pollData.error || 'The prompt service is temporarily unavailable. Please try again.');
+            }
+            throw new Error(pollData.error || 'Prompt generation failed. Please try again.');
+          }
+          transientErrors = 0;
+          if (pollData.jobStatus === 'pending' || (!('message' in pollData) && pollData.status === 'pending')) {
+            continue;
+          }
+          data = pollData;
+          break;
+        }
+      } else if (!response.ok) {
         if (response.status === 429) {
           throw new Error(data.error || 'Rate limit reached — please wait a moment and try again.');
         }
