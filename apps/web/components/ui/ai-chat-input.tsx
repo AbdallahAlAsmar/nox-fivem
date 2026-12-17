@@ -55,10 +55,10 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
     const recognitionRef = useRef<SpeechRecognizer | null>(null);
     const speechBaseRef = useRef('');
     const speechFinalRef = useRef('');
-    const textareaHeightRef = useRef(112);
+    const textareaHeightRef = useRef(56);
     const [listening, setListening] = useState(false);
     const [voiceError, setVoiceError] = useState('');
-    const [textareaHeight, setTextareaHeight] = useState(112);
+    const [textareaHeight, setTextareaHeight] = useState(56);
     const [isMobileInput, setIsMobileInput] = useState(false);
     const hasValue = value.trim().length > 0;
 
@@ -76,13 +76,14 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
       const textarea = textareaRef.current;
       if (!textarea) return;
 
-      // Measure the content at its natural size, then let React animate from
-      // the previous explicit height to the next one. This keeps the text,
-      // helper, and action button in one continuous motion.
+      // Keep the conversation visible, including when the phone keyboard opens.
+      // Resize immediately so typing never makes the surrounding content animate.
       textarea.style.height = 'auto';
-      const viewportLimit = Math.floor(window.innerHeight * 0.45);
-      const maxHeight = Math.min(480, Math.max(240, viewportLimit));
-      const nextHeight = Math.min(Math.max(textarea.scrollHeight, 112), maxHeight);
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const compact = window.innerWidth < 768 || viewportHeight < 500;
+      const minHeight = compact ? 56 : 80;
+      const maxHeight = Math.max(minHeight, Math.min(compact ? 144 : 240, viewportHeight * 0.25));
+      const nextHeight = Math.min(Math.max(textarea.scrollHeight, minHeight), maxHeight);
       textarea.style.height = `${textareaHeightRef.current}px`;
 
       if (nextHeight !== textareaHeightRef.current) {
@@ -97,7 +98,11 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
 
     useEffect(() => {
       window.addEventListener('resize', resizeTextarea);
-      return () => window.removeEventListener('resize', resizeTextarea);
+      window.visualViewport?.addEventListener('resize', resizeTextarea);
+      return () => {
+        window.removeEventListener('resize', resizeTextarea);
+        window.visualViewport?.removeEventListener('resize', resizeTextarea);
+      };
     }, [resizeTextarea]);
 
     const stopVoiceInput = useCallback(() => {
@@ -165,6 +170,7 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
     const handleSubmit = () => {
       const message = value.trim();
       if (!message || disabled || listening) return;
+      if (isMobileInput) textareaRef.current?.blur();
       onSubmit(message);
     };
 
@@ -172,12 +178,12 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
       <div className={cn('w-full', className)}>
         <div
           className={cn(
-            'relative overflow-hidden rounded-xl border bg-[#202326] transition-colors duration-200',
+            'relative grid grid-cols-[minmax(0,1fr)_auto] items-end gap-x-2 overflow-hidden rounded-lg border bg-[#202326] p-2 transition-colors duration-150 sm:p-3',
             disabled ? 'border-[#414548] opacity-70' : 'border-[#414548] focus-within:border-[#B6B0A4] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#B6B0A4]',
           )}
         >
-          <div className="flex items-center justify-between gap-3 px-4 pt-3 sm:px-5">
-            <label htmlFor="prompt-input" className="text-sm font-medium text-[#F4F1E9]">Message Lyra</label>
+          <div className="col-span-2 flex items-center justify-between gap-2 px-1 pb-1">
+            <label htmlFor="prompt-input" className="text-xs font-medium text-[#B6B0A4]">Message Lyra</label>
             <div className="flex items-center gap-3">
               {value.length >= 1500 && (
                 <div className="flex items-center gap-2" aria-label={`${value.length.toLocaleString()} of ${maxLength.toLocaleString()} characters`}>
@@ -242,13 +248,9 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
             placeholder={placeholder}
             aria-describedby={voiceError ? 'prompt-input-error' : 'prompt-input-hint'}
             style={{ height: `${textareaHeight}px` }}
-            className="prompt-studio-textarea block w-full resize-none overflow-y-auto bg-transparent px-4 pb-2 pt-2 text-base leading-7 text-[#F4F1E9] outline-none transition-[height] duration-200 ease-out placeholder:text-[#9E988E] disabled:cursor-not-allowed motion-reduce:transition-none sm:px-5"
+            className="prompt-studio-textarea block w-full min-w-0 resize-none overflow-y-auto bg-transparent px-1 py-1 text-base leading-6 text-[#F4F1E9] outline-none placeholder:text-[#9E988E] disabled:cursor-not-allowed"
           />
 
-          <div className="flex min-h-14 items-center justify-between gap-3 px-3 pb-3 sm:px-4">
-            <p id="prompt-input-hint" className="min-w-0 text-xs leading-5 text-[#B6B0A4]">
-              {listening ? 'Listening… select stop when you’re done.' : isMobileInput ? 'New line with Enter · Send with the arrow button' : 'Enter to send · Shift + Enter for a new line'}
-            </p>
             <button
               type="button"
               onClick={listening ? stopVoiceInput : hasValue ? handleSubmit : startVoiceInput}
@@ -258,11 +260,13 @@ export const PromptInput = React.forwardRef<HTMLTextAreaElement, PromptInputProp
               className="brand-button-primary flex h-11 min-h-11 min-w-11 cursor-pointer rounded-lg px-3 shadow-none transition-colors disabled:cursor-not-allowed disabled:border-[#414548] disabled:bg-[#414548] disabled:text-[#B6B0A4] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B6B0A4]"
             >
               {isSubmitting ? <LoaderCircle size={17} className="animate-spin" /> : listening ? <Square size={14} /> : hasValue ? <ArrowUp size={18} /> : <Mic size={17} />}
-              <span className="hidden text-sm sm:inline">{isSubmitting ? 'Working' : listening ? 'Stop' : hasValue ? 'Send' : 'Voice'}</span>
+              <span className="hidden text-sm md:inline">{isSubmitting ? 'Working' : listening ? 'Stop' : hasValue ? 'Send' : 'Voice'}</span>
             </button>
-          </div>
+          <p id="prompt-input-hint" className="sr-only col-span-2 text-xs leading-5 text-[#B6B0A4] md:not-sr-only md:mt-2">
+            {listening ? 'Listening… select stop when you’re done.' : isMobileInput ? 'Enter for a new line. Use Send to submit.' : 'Enter to send · Shift + Enter for a new line'}
+          </p>
         </div>
-        <p id="prompt-input-error" role="status" aria-live="polite" className="mt-2 min-h-5 text-xs leading-5 text-[#E2A18D]">
+        <p id="prompt-input-error" role="status" aria-live="polite" className={cn('text-xs leading-5 text-[#E2A18D]', voiceError ? 'mt-2' : 'sr-only')}>
           {voiceError}
         </p>
       </div>

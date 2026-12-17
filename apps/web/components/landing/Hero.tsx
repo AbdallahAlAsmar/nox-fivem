@@ -2,9 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowUpRight, FileCode2, GitBranch, Sparkles } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Check, FileCode2, GitBranch, Sparkles } from 'lucide-react';
 import { AnimatePresence, LayoutGroup, motion, useReducedMotion } from 'framer-motion';
-import PrecisionFoundryCanvas from './PrecisionFoundryCanvas';
 
 const PROMPT_DEMOS = {
   claude: {
@@ -39,7 +38,6 @@ export default function Hero() {
       id="home"
       className="relative overflow-hidden bg-[#0B0C0E] pt-20 pb-12 text-[#F4F1E9] sm:pt-24 sm:pb-16 md:pt-28 md:pb-20"
     >
-      <PrecisionFoundryCanvas />
       <div className="relative z-10 mx-auto grid max-w-7xl items-center gap-8 px-6 sm:gap-10 md:px-10 lg:grid-cols-[0.95fr_1.05fr] lg:gap-12">
         <motion.div
           initial={reduceMotion ? false : { opacity: 0, y: 12 }}
@@ -47,12 +45,12 @@ export default function Hero() {
           transition={{ duration: 0.36, ease }}
           className="max-w-xl"
         >
-          <h1 className="text-[1.75rem] font-semibold leading-[1.08] tracking-[-0.03em] text-[#F4F1E9] sm:text-5xl lg:text-[3.5rem]">
-            Shape prompts. <span className="block">Review FiveM diffs.</span>
+          <h1 className="font-display text-[clamp(3rem,6vw,5rem)] font-semibold leading-[0.95] tracking-[-0.01em] text-[#F4F1E9]">
+            Worlds in motion.
           </h1>
 
           <p className="mt-5 max-w-lg text-base leading-relaxed text-[#9E988E]">
-            Build a better AI prompt, or review a proposed change to your FiveM server.
+            Shape a better AI prompt with Prompt Studio. Review changes to your server with NOXES for FiveM. You decide what ships.
           </p>
 
           <div className="mt-6 flex flex-wrap items-center gap-3 sm:mt-7">
@@ -76,6 +74,14 @@ export default function Hero() {
               Create a FiveM workspace
             </Link>
           </div>
+          <a href="#process" className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm text-[#B6B0A4] hover:text-[#F4F1E9]">
+            See the workflow <ArrowDownRight size={16} aria-hidden="true" />
+          </a>
+          <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-[#414548] pt-4 text-xs text-[#B6B0A4]" aria-label="NOXES principles">
+            {['Built for creators', 'Review every diff', 'Checkpoint before apply'].map((promise) => (
+              <li key={promise} className="flex items-center gap-1.5"><Check size={13} className="text-[#E83708]" aria-hidden="true" />{promise}</li>
+            ))}
+          </ul>
         </motion.div>
 
         {/* Live Product Preview: Prompt Studio & NOXES for FiveM */}

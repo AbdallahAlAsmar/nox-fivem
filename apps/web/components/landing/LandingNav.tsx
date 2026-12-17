@@ -46,14 +46,7 @@ export default function LandingNav() {
           className="group inline-flex items-center gap-3 rounded-[6px]"
           aria-label="NOXES home"
         >
-          <img
-            src="/brand/13_Desktop_App_Icon.png"
-            alt="NOXES"
-            width={28}
-            height={28}
-            className="h-7 w-7 rounded-[4px] object-contain transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transform-none"
-          />
-          <span className="text-sm font-semibold tracking-tight text-[#F4F1E9]">NOXES</span>
+          <img src="/brand/noxes-wordmark-vermilion.png" alt="NOXES" width={885} height={294} className="h-7 w-auto object-contain" />
         </Link>
 
         <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">

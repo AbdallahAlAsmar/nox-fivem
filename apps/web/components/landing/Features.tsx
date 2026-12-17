@@ -12,7 +12,7 @@ const PRINCIPLES = [
   {
     icon: GitBranch,
     title: 'Built-in rollback',
-    body: 'Every approved FiveM change records a Git checkpoint first so you can trace and revert anytime.',
+    body: 'Approved FiveM changes create Git checkpoints. Restore the latest change from Changes when its files still match the applied version.',
   },
   {
     icon: FileSearch2,
@@ -46,7 +46,7 @@ export default function Features() {
         >
           <h2
             id="principles-heading"
-            className="text-3xl font-semibold tracking-[-0.02em] text-[#F4F1E9] md:text-4xl"
+            className="font-display text-4xl font-semibold leading-none tracking-[-0.01em] text-[#F4F1E9] md:text-5xl"
           >
             Build with a clear signal.
           </h2>

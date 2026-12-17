@@ -7,12 +7,7 @@ export default function LandingFooter() {
     <footer className="relative z-10 border-t border-[#23262B] bg-[#0B0C0E]">
       <div className="mx-auto grid max-w-7xl gap-8 px-6 py-10 md:grid-cols-[1fr_auto_1fr] md:items-center md:px-10">
         <Link href="/" aria-label="NOXES home" className="inline-flex w-fit items-center gap-3 rounded-[6px]">
-          <img
-            src="/brand/13_Desktop_App_Icon.png"
-            alt="NOXES"
-            className="h-8 w-8 rounded-[4px] object-contain"
-          />
-          <span className="text-sm font-semibold text-[#F4F1E9]">NOXES</span>
+          <img src="/brand/noxes-wordmark-vermilion.png" alt="NOXES" width={885} height={294} className="h-7 w-auto object-contain" />
         </Link>
         <nav aria-label="Footer navigation" className="flex flex-wrap gap-x-6 gap-y-3 text-sm">
           <Link href="/prompt" className="text-sm font-medium text-[#9E988E] transition-colors duration-150 hover:text-[#F4F1E9]">Prompt Studio</Link>

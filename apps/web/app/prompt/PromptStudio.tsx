@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { SignInButton, UserButton, useUser } from '@clerk/nextjs';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
-import { ArrowLeft, ArrowRight, Check, Copy, Download, FileText, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Search, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Copy, Download, FileText, MessageSquarePlus, PanelLeftClose, PanelLeftOpen, Search, SlidersHorizontal, Sparkles, Square, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { PromptInput } from '@/components/ui/ai-chat-input';
 import { getVisitorId, trackEvent } from '@/lib/analytics';
 
@@ -131,7 +131,8 @@ export default function PromptStudio() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [remaining, setRemaining] = useState<number | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const [activeFile, setActiveFile] = useState<string | null>(null);
   const [historyQuery, setHistoryQuery] = useState('');
   const [mode, setMode] = useState<PromptModeId>('general');
@@ -142,6 +143,11 @@ export default function PromptStudio() {
   const [elapsedSec, setElapsedSec] = useState(0);
   const [ratings, setRatings] = useState<Record<string, 'up' | 'down'>>({});
   const scrollRef = useRef<HTMLDivElement>(null);
+  const studioRef = useRef<HTMLElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const contentRef = useRef<HTMLElement>(null);
+  const historyToggleRef = useRef<HTMLButtonElement>(null);
+  const optionsRef = useRef<HTMLDetailsElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const historySearchRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -180,20 +186,61 @@ export default function PromptStudio() {
   }, [busy]);
 
   useEffect(() => {
-    if (window.innerWidth < 768) {
-      setSidebarOpen(false);
-    }
+    const media = window.matchMedia('(max-width: 767px)');
+    const updateLayout = () => {
+      setIsMobile(media.matches);
+      setSidebarOpen(!media.matches);
+    };
+    const updateViewport = () => {
+      const viewport = window.visualViewport;
+      // Ignore pinch zoom; only track the available screen when the keyboard
+      // or browser chrome changes. No React renders on each viewport event.
+      if (viewport && viewport.scale === 1) {
+        studioRef.current?.style.setProperty('--prompt-viewport-height', `${viewport.height}px`);
+      }
+    };
+    updateLayout();
+    updateViewport();
+    media.addEventListener('change', updateLayout);
+    window.visualViewport?.addEventListener('resize', updateViewport);
+    window.addEventListener('resize', updateViewport);
+    return () => {
+      media.removeEventListener('change', updateLayout);
+      window.visualViewport?.removeEventListener('resize', updateViewport);
+      window.removeEventListener('resize', updateViewport);
+    };
   }, []);
 
   useEffect(() => {
-    const onResize = () => {
-      if (window.innerWidth < 768) {
-        setSidebarOpen(false);
+    const sidebar = sidebarRef.current;
+    const content = contentRef.current;
+    if (!sidebar || !content) return;
+    sidebar.inert = !sidebarOpen;
+    content.inert = isMobile && sidebarOpen;
+    if (!sidebarOpen || !isMobile) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const controls = () => Array.from(sidebar.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not(:disabled)'));
+    controls()[0]?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSidebarOpen(false);
+      if (event.key !== 'Tab') return;
+      const items = controls();
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault(); last?.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault(); first?.focus();
       }
     };
-    window.addEventListener('resize', onResize, { passive: true });
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
+    sidebar.addEventListener('keydown', onKeyDown);
+    return () => {
+      content.inert = false;
+      sidebar.removeEventListener('keydown', onKeyDown);
+      if (previousFocus?.isConnected) previousFocus.focus();
+      else historyToggleRef.current?.focus();
+    };
+  }, [sidebarOpen, isMobile]);
 
   useEffect(() => {
     if (!isLoaded || visitTrackedRef.current) return;
@@ -279,7 +326,7 @@ export default function PromptStudio() {
   useEffect(() => { void refreshConversations(); }, [refreshConversations]);
   useEffect(() => {
     if (messages.length === 0 && !busy) return;
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [messages, busy]);
 
   const startNew = () => {
@@ -529,7 +576,7 @@ export default function PromptStudio() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="prompt-studio relative flex h-[100dvh] overflow-hidden bg-[#0B0C0E] text-[#EAE6DC]">
+      <main ref={studioRef} className="prompt-studio relative flex h-[var(--prompt-viewport-height,100dvh)] overflow-hidden bg-[#111315] text-[#F4F1E9]">
 
         {/* Mobile drawer backdrop */}
         <AnimatePresence>
@@ -546,17 +593,21 @@ export default function PromptStudio() {
         </AnimatePresence>
 
         <aside
-          className={`${sidebarOpen ? 'w-[252px]' : 'w-0'} relative z-30 shrink-0 overflow-hidden border-r border-[#23262B] bg-[#16181C] transition-[width] duration-300 [transition-timing-function:cubic-bezier(0.32,0.72,0,1)] max-md:fixed max-md:inset-y-0 max-md:left-0 ${sidebarOpen ? 'max-md:w-[252px]' : 'max-md:w-0 max-md:border-r-0'}`}
+          ref={sidebarRef}
+          role={isMobile ? 'dialog' : undefined}
+          aria-label="Prompt history"
+          aria-modal={isMobile && sidebarOpen ? true : undefined}
+          aria-hidden={!sidebarOpen}
+          className={`${sidebarOpen ? 'w-[252px]' : 'invisible w-0'} relative z-30 shrink-0 overflow-hidden border-r border-[#414548] bg-[#202326] max-md:absolute max-md:inset-y-0 max-md:left-0 ${sidebarOpen ? 'max-md:w-[min(288px,85vw)]' : 'max-md:w-0 max-md:border-r-0'}`}
         >
-          <div className="flex h-full w-[252px] flex-col">
+          <div className="flex h-full w-[252px] flex-col max-md:w-[min(288px,85vw)]">
             <div className="flex h-14 items-center justify-between border-b border-[#23262B] px-4">
               <Link href="/" className="flex items-center gap-2.5 text-[#F4F1E9] transition-opacity hover:opacity-85" aria-label="Noxes Studio home">
-                <img src="/brand/13_Desktop_App_Icon.png" alt="NOXES" className="h-7 w-7 rounded-[4px] object-contain" />
-                <span className="text-sm font-semibold tracking-tight">NOXES</span>
+                <img src="/brand/noxes-wordmark-vermilion.png" alt="NOXES" width={885} height={294} className="h-6 w-auto object-contain" />
               </Link>
               <button
                 onClick={() => setSidebarOpen(false)}
-                className="flex h-8 w-8 items-center justify-center rounded-[6px] text-[#9E988E] transition-colors hover:bg-white/[0.06] hover:text-[#EAE6DC]"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-[#9E988E] transition-colors hover:bg-white/[0.06] hover:text-[#EAE6DC]"
                 aria-label="Close history sidebar"
               >
                 <PanelLeftClose size={16} />
@@ -566,7 +617,7 @@ export default function PromptStudio() {
             <button
               onClick={startNew}
               title="New prompt (Ctrl+Shift+O)"
-              className="mx-3 mt-3 flex h-9 items-center gap-2 rounded-[6px] border border-[#E83708]/40 bg-[#E83708]/12 px-3 text-xs font-medium text-[#EAE6DC] transition-colors duration-150 hover:border-[#E83708]/70 hover:bg-[#E83708]/20"
+              className="mx-3 mt-3 flex min-h-11 items-center gap-2 rounded-[6px] border border-[#E83708]/40 bg-[#E83708]/12 px-3 text-xs font-medium text-[#EAE6DC] transition-colors duration-150 hover:border-[#E83708]/70 hover:bg-[#E83708]/20"
             >
               <MessageSquarePlus size={14} className="text-[#E83708]" /> New prompt
             </button>
@@ -583,7 +634,7 @@ export default function PromptStudio() {
                     onChange={(e) => setHistoryQuery(e.target.value)}
                     placeholder="Search prompts… (Ctrl+Shift+F)"
                     aria-label="Search prompt history"
-                    className="h-8 w-full rounded-[6px] border border-[#23262B] bg-[#121417] pl-7 pr-2.5 text-xs text-[#EAE6DC] placeholder:text-[#9E988E] transition-colors focus:border-[#E83708] focus:outline-none"
+                    className="h-11 w-full rounded-[6px] border border-[#23262B] bg-[#121417] pl-7 pr-2.5 text-base text-[#EAE6DC] placeholder:text-[#9E988E] transition-colors focus:border-[#E83708] focus:outline-none"
                   />
                 </div>
               </div>
@@ -596,7 +647,7 @@ export default function PromptStudio() {
                     <button
                       key={conversation.id}
                       onClick={() => void openConversation(conversation.id)}
-                      className={`mb-0.5 w-full truncate rounded-[6px] px-2.5 py-2 text-left text-xs transition-colors duration-150 ${
+                      className={`mb-0.5 min-h-11 w-full truncate rounded-[6px] px-2.5 py-2 text-left text-xs transition-colors duration-150 ${
                         conversation.id === conversationId
                           ? 'bg-white/[0.08] font-medium text-[#EAE6DC]'
                           : 'text-[#9E988E] hover:bg-white/[0.04] hover:text-[#EAE6DC]'
@@ -629,7 +680,7 @@ export default function PromptStudio() {
                     <button
                       data-track="prompt_studio.sign_in_click"
                       data-track-label="sidebar"
-                      className="rounded-[6px] border border-[#23262B] bg-[#121417] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942]"
+                      className="min-h-11 rounded-[6px] border border-[#23262B] bg-[#121417] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942]"
                     >
                       Sign in
                     </button>
@@ -640,30 +691,34 @@ export default function PromptStudio() {
           </div>
         </aside>
 
-        <section className="relative z-10 flex min-w-0 flex-1 flex-col">
-          <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#23262B] px-4 md:px-6">
-            <div className="flex items-center gap-3">
+        <section ref={contentRef} className="relative z-10 flex min-w-0 flex-1 flex-col">
+          <header className="flex h-14 shrink-0 items-center justify-between gap-1 border-b border-[#414548] px-2 md:px-6">
+            <div className="flex min-w-0 items-center gap-1 md:gap-3">
               {!sidebarOpen && (
                 <button
+                  ref={historyToggleRef}
                   onClick={() => setSidebarOpen(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-[6px] text-[#9E988E] transition-colors hover:bg-white/[0.06] hover:text-[#EAE6DC]"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[6px] text-[#9E988E] transition-colors hover:bg-white/[0.06] hover:text-[#EAE6DC]"
                   aria-label="Open history sidebar"
                 >
                   <PanelLeftOpen size={16} />
                 </button>
               )}
-              <div className="flex items-center gap-2.5">
-                <Link href="/" className="inline-flex items-center gap-1 text-xs text-[#9E988E] transition-colors hover:text-[#E83708]">
+              <div className="flex min-w-0 items-center gap-2">
+                <Link href="/" aria-label="NOXES home" className="hidden min-h-11 items-center gap-1 text-xs text-[#9E988E] transition-colors hover:text-[#E83708] sm:inline-flex">
                   <ArrowLeft aria-hidden="true" size={12} /> NOXES
                 </Link>
-                <span className="text-[#414548]">/</span>
-                <span className="text-xs font-medium text-[#EAE6DC]">Prompt Studio</span>
+                <span className="hidden text-[#414548] sm:inline">/</span>
+                <span className="truncate text-sm font-medium text-[#F4F1E9]">Prompt Studio</span>
                 <span className="hidden rounded-[6px] border border-[#23262B] bg-[#121417] px-2 py-0.5 text-xs text-[#9E988E] sm:inline-block">
                   {activeMode.label}
                 </span>
               </div>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-1 md:gap-2.5">
+              <button type="button" onClick={startNew} aria-label="New prompt" title="New prompt" className="flex h-11 w-11 items-center justify-center rounded-md text-[#B6B0A4] hover:bg-[#202326] hover:text-[#F4F1E9] md:hidden">
+                <MessageSquarePlus size={18} />
+              </button>
               {isLoaded && isSignedIn && (
                 <Link
                   href="/dashboard"
@@ -677,7 +732,7 @@ export default function PromptStudio() {
                   <button
                     data-track="prompt_studio.sign_in_click"
                     data-track-label="header"
-                    className="rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-1.5 text-xs font-medium text-[#EAE6DC] transition-colors hover:border-[#343942]"
+                    className="min-h-11 rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-1.5 text-xs font-medium text-[#EAE6DC] transition-colors hover:border-[#343942]"
                   >
                     Sign in
                   </button>
@@ -687,36 +742,37 @@ export default function PromptStudio() {
             </div>
           </header>
 
-          <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div ref={scrollRef} className="prompt-conversation flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
             {!hasMessages ? (
-              <div className="mx-auto w-full max-w-[680px] px-5 py-6 sm:py-10 md:px-8">
+              <div className="mx-auto w-full max-w-[680px] px-4 py-5 sm:py-8 md:px-8">
                 <motion.div
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, ease: EASE_OUT }}
                 >
-                  <div className="mb-4 flex h-9 w-9 items-center justify-center rounded-[8px] border border-[#E83708]/35 bg-[#E83708]/10 text-[#E83708]">
+                  <div className="mb-4 hidden h-9 w-9 items-center justify-center rounded-[8px] border border-[#E83708]/35 bg-[#E83708]/10 text-[#E83708] md:flex">
                     <Sparkles size={17} />
                   </div>
-                  <h1 className="max-w-xl text-balance font-sans text-[clamp(1.75rem,3vw,2.25rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-[#EAE6DC]">
+                  <h1 className="max-w-xl text-balance font-sans text-2xl font-semibold leading-tight tracking-[-0.02em] text-[#F4F1E9] md:text-3xl">
                     What do you want to create?
                   </h1>
                   <p className="mt-2.5 max-w-lg text-[0.9375rem] leading-6 text-[#9E988E]">
-                    Start with a rough thought. Lyra shapes it into a structured prompt you can refine and keep.
+                    Lyra, your prompt assistant, turns a rough idea into a prompt you can refine and keep.
                   </p>
 
-                  <div className="mt-5 flex flex-wrap gap-1.5">
+                  <div className="mt-4 flex flex-wrap gap-1.5">
                     {PROMPT_MODES.map((item) => {
                       const selected = mode === item.id;
                       return (
                         <button
                           key={item.id}
                           type="button"
+                          aria-pressed={selected}
                           onClick={() => {
                             setMode(item.id);
                             trackEvent('prompt_studio.mode_select', { mode: item.id });
                           }}
-                          className={`rounded-[6px] border px-3 py-1 text-xs font-medium transition-colors duration-150 ${
+                          className={`min-h-11 rounded-[6px] border px-3 py-1 text-xs font-medium transition-colors duration-150 ${
                             selected
                               ? 'border-[#E83708] bg-[#E83708]/15 text-[#EAE6DC]'
                               : 'border-[#23262B] bg-[#121417] text-[#9E988E] hover:border-[#343942] hover:text-[#EAE6DC]'
@@ -736,7 +792,7 @@ export default function PromptStudio() {
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
                     transition={{ duration: 0.2, ease: EASE_OUT }}
-                    className="mt-6 grid gap-2"
+                    className="mt-4 grid gap-2 md:mt-6"
                   >
                     {activeMode.suggestions.map((suggestion) => (
                       <button
@@ -758,7 +814,7 @@ export default function PromptStudio() {
                 )}
               </div>
             ) : (
-              <div className="mx-auto w-full max-w-[680px] px-4 pb-20 pt-6 md:px-8 md:pt-8">
+              <div className="mx-auto w-full max-w-[680px] px-4 pb-6 pt-5 md:px-8 md:pt-8">
                 {messages.map((message) => (
                   <motion.article
                     key={message.id}
@@ -832,7 +888,7 @@ export default function PromptStudio() {
                       <button
                         type="button"
                         onClick={cancelRequest}
-                        className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#23262B] px-2.5 py-1 text-xs text-[#EAE6DC] transition-colors hover:border-[#E83708] hover:text-[#E83708]"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] border border-[#23262B] px-2.5 py-1 text-xs text-[#EAE6DC] transition-colors hover:border-[#E83708] hover:text-[#E83708]"
                       >
                         <Square size={10} className="fill-current" /> Stop
                       </button>
@@ -841,121 +897,101 @@ export default function PromptStudio() {
                 </AnimatePresence>
               </div>
             )}
-          </div>
-
-          <div className="shrink-0 border-t border-[#23262B] bg-[#0B0C0E] px-4 pb-3 pt-2.5 md:px-6 md:pb-5">
-            {error && (
-              <div role="alert" className="mx-auto mb-2 max-w-[680px] rounded-[6px] border border-[#E83708]/50 bg-[#E83708]/10 px-3 py-2 text-xs leading-5 text-[#EAE6DC]">
-                {error}
-                {error.includes('Sign in') && (
-                  <SignInButton mode="modal" {...promptStudioRedirect}>
-                    <button className="ml-2 underline underline-offset-4">Sign in</button>
-                  </SignInButton>
+            {(error || (clarifying && !busy)) && (
+              <div className="mx-auto w-full max-w-[680px] shrink-0 px-4 pb-3">
+                {error && (
+                  <div role="alert" className="mx-auto mb-2 max-w-[680px] rounded-[6px] border border-[#E83708]/50 bg-[#E83708]/10 px-3 py-2 text-xs leading-5 text-[#EAE6DC]">
+                    {error}
+                    {error.includes('Sign in') && (
+                      <SignInButton mode="modal" {...promptStudioRedirect}>
+                        <button className="ml-2 underline underline-offset-4">Sign in</button>
+                      </SignInButton>
+                    )}
+                  </div>
+                )}
+                {clarifying && !busy && (
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-2">
+                    <span className="text-xs text-[#9E988E]">
+                      Answer above, or use Lyra&apos;s recommended defaults:
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void submit('Yes, accept all your recommended answers and continue.', 'custom')}
+                        className="min-h-11 rounded-[6px] border border-[#E83708]/60 bg-[#E83708]/15 px-2.5 py-1 text-xs font-medium text-[#EAE6DC] transition-colors duration-150 hover:bg-[#E83708]/25"
+                      >
+                        Accept recommended
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void submit('Just go ahead and generate the final optimized prompt now using sensible defaults.', 'custom')}
+                        className="min-h-11 rounded-[6px] border border-[#23262B] bg-[#181A1F] px-2.5 py-1 text-xs text-[#9E988E] transition-colors duration-150 hover:text-[#EAE6DC]"
+                      >
+                        Generate now
+                      </button>
+                    </div>
+                  </div>
                 )}
               </div>
             )}
-            <div className="mx-auto max-w-[680px]">
-              {clarifying && !busy && (
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-2">
-                  <span className="text-xs text-[#9E988E]">
-                    Answer above, or use Lyra&apos;s recommended defaults:
-                  </span>
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => void submit('Yes, accept all your recommended answers and continue.', 'custom')}
-                      className="rounded-[6px] border border-[#E83708]/60 bg-[#E83708]/15 px-2.5 py-1 text-xs font-medium text-[#EAE6DC] transition-colors duration-150 hover:bg-[#E83708]/25"
-                    >
-                      Accept recommended
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void submit('Just go ahead and generate the final optimized prompt now using sensible defaults.', 'custom')}
-                      className="rounded-[6px] border border-[#23262B] bg-[#181A1F] px-2.5 py-1 text-xs text-[#9E988E] transition-colors duration-150 hover:text-[#EAE6DC]"
-                    >
-                      Generate now
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className="mb-2 flex min-h-[40px] flex-wrap items-center justify-between gap-1.5 rounded-[8px] border border-[#23262B] bg-[#121417] p-1 md:h-10 md:flex-nowrap">
-                <div className="flex flex-wrap items-center gap-1 md:flex-nowrap">
-                  <div role="group" aria-label="Prompt detail level" className="flex items-center gap-0.5">
-                    {DETAIL_LEVELS.map((item) => {
-                      const selected = detailLevel === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          title={item.description}
-                          aria-pressed={selected}
-                          onClick={() => {
-                            setDetailLevel(item.id);
-                            if (hasMessages) showSettingsNotice();
-                            trackEvent('prompt_studio.detail_select', { detailLevel: item.id });
-                          }}
-                          className={`h-8 rounded-[6px] px-2.5 text-xs font-medium transition-colors duration-150 ${
-                            selected
-                              ? 'bg-[#E83708]/18 text-[#EAE6DC] ring-1 ring-inset ring-[#E83708]/60'
-                              : 'text-[#9E988E] hover:bg-[#181B20] hover:text-[#EAE6DC]'
-                          }`}
-                        >
-                          {item.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {hasMessages && (
-                    <>
-                      <span className="hidden h-4 w-px bg-[#23262B] sm:inline-block" aria-hidden="true" />
-                      <select
-                        aria-label="Prompt focus mode"
-                        value={mode}
-                        onChange={(e) => {
-                          const next = e.target.value as (typeof PROMPT_MODES)[number]['id'];
-                          setMode(next);
-                          showSettingsNotice();
-                          trackEvent('prompt_studio.mode_select', { mode: next });
-                        }}
-                        className="h-8 rounded-[6px] border border-transparent bg-[#181B20] px-2 text-xs font-medium text-[#9E988E] hover:border-[#343942] focus:border-[#E83708] focus:text-[#EAE6DC] focus:outline-none"
-                      >
-                        {PROMPT_MODES.map((m) => (
-                          <option key={m.id} value={m.id}>
-                            Mode: {m.label}
-                          </option>
-                        ))}
-                      </select>
-                    </>
-                  )}
-                </div>
+          </div>
 
-                <div className="flex items-center gap-1.5">
-                  {settingsChangedNotice && (
-                    <span className="px-1.5 font-mono text-xs text-[#E83708]">Next turn</span>
-                  )}
-                  <label htmlFor="target-ai-select" className="pl-1 text-xs text-[#9E988E]">
-                    Target AI
-                  </label>
-                  <select
-                    id="target-ai-select"
-                    value={targetAi}
-                    title={TARGET_AIS.find((t) => t.id === targetAi)?.description}
-                    onChange={(e) => {
-                      const next = e.target.value as TargetAiId;
-                      setTargetAi(next);
-                      if (hasMessages) showSettingsNotice();
-                      trackEvent('prompt_studio.target_ai_select', { targetAi: next });
-                    }}
-                    className="h-8 rounded-[6px] border border-transparent bg-[#181B20] px-2 text-xs font-medium text-[#EAE6DC] hover:border-[#343942] focus:border-[#E83708] focus:outline-none"
-                  >
-                    {TARGET_AIS.map((item) => (
-                      <option key={item.id} value={item.id} title={item.description}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </select>
+          <div onFocusCapture={(event) => {
+            if (isMobile && event.target instanceof HTMLTextAreaElement && optionsRef.current) optionsRef.current.open = false;
+          }} className="prompt-composer shrink-0 border-t border-[#414548] bg-[#111315] px-3 pb-[max(8px,env(safe-area-inset-bottom))] md:px-6 md:pb-4">
+            <div className="mx-auto max-w-[680px]">
+              <details ref={optionsRef} className="prompt-options group">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs text-[#B6B0A4] [&::-webkit-details-marker]:hidden">
+                  <span className="flex shrink-0 items-center gap-2"><SlidersHorizontal size={14} /> Options</span>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate">{DETAIL_LEVELS.find((item) => item.id === detailLevel)?.label} · {TARGET_AIS.find((item) => item.id === targetAi)?.label}</span>
+                    <ChevronDown size={14} className="shrink-0 group-open:rotate-180" />
+                  </span>
+                </summary>
+                <div className="mb-2 max-h-[calc(var(--prompt-viewport-height,100dvh)*0.35)] overflow-y-auto overscroll-contain rounded-md border border-[#414548] bg-[#202326] p-3">
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className="grid min-w-0 gap-1 text-xs text-[#B6B0A4]">
+                      Focus
+                      <select aria-label="Prompt focus mode" value={mode} onChange={(event) => {
+                        const next = event.target.value as PromptModeId;
+                        setMode(next);
+                        if (hasMessages) showSettingsNotice();
+                        trackEvent('prompt_studio.mode_select', { mode: next });
+                      }} className="min-h-11 w-full min-w-0 rounded border border-[#414548] bg-[#111315] px-2 text-base text-[#F4F1E9]">
+                        {PROMPT_MODES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                      </select>
+                    </label>
+                    <label className="grid min-w-0 gap-1 text-xs text-[#B6B0A4]">
+                      Detail
+                      <select aria-label="Prompt detail level" value={detailLevel} onChange={(event) => {
+                        const next = event.target.value as DetailLevelId;
+                        setDetailLevel(next);
+                        if (hasMessages) showSettingsNotice();
+                        trackEvent('prompt_studio.detail_select', { detailLevel: next });
+                      }} className="min-h-11 w-full min-w-0 rounded border border-[#414548] bg-[#111315] px-2 text-base text-[#F4F1E9]">
+                        {DETAIL_LEVELS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                      </select>
+                    </label>
+                    <label className="grid min-w-0 gap-1 text-xs text-[#B6B0A4]">
+                      Target AI
+                      <select id="target-ai-select" aria-label="Target AI" value={targetAi} onChange={(event) => {
+                        const next = event.target.value as TargetAiId;
+                        setTargetAi(next);
+                        if (hasMessages) showSettingsNotice();
+                        trackEvent('prompt_studio.target_ai_select', { targetAi: next });
+                      }} className="min-h-11 w-full min-w-0 rounded border border-[#414548] bg-[#111315] px-2 text-base text-[#F4F1E9]">
+                        {TARGET_AIS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  <p className="mt-2 text-xs leading-5 text-[#B6B0A4]">{DETAIL_LEVELS.find((item) => item.id === detailLevel)?.description}. {TARGET_AIS.find((item) => item.id === targetAi)?.description}.</p>
+                  {settingsChangedNotice && <p role="status" className="mt-1 text-xs text-[#E2A18D]">These settings apply to your next message.</p>}
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-[#414548] pt-2">
+                    <span className="text-xs leading-5 text-[#B6B0A4]">{!isSignedIn ? 'Saved in this browser. Sign in for searchable history and file downloads.' : 'Your prompt history is saved to your account.'}</span>
+                    <button type="button" onClick={() => { if (optionsRef.current) { optionsRef.current.open = false; optionsRef.current.querySelector('summary')?.focus(); } }} className="min-h-11 shrink-0 rounded border border-[#414548] px-3 text-sm text-[#F4F1E9] hover:bg-[#414548]">Done</button>
+                  </div>
                 </div>
-              </div>
+              </details>
 
               <PromptInput
                 ref={inputRef}
@@ -966,19 +1002,9 @@ export default function PromptStudio() {
                 disabled={busy}
                 isSubmitting={busy}
               />
-              <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 pb-10 sm:pb-0 text-xs leading-5 text-[#9E988E]">
-                <span>
-                  {detailLevel === 'grill'
-                    ? !isSignedIn
-                      ? `Grill me active · each round uses 1 guest turn (${remaining === null ? '5/day' : `${remaining} left`})`
-                      : 'Grill me active — Lyra interviews you with recommended defaults before generating'
-                    : targetAi !== 'auto'
-                      ? `${TARGET_AIS.find((t) => t.id === targetAi)?.label}: ${TARGET_AIS.find((t) => t.id === targetAi)?.description}`
-                      : !isSignedIn
-                        ? `Saved locally in browser · ${remaining === null ? '5 free turns/day' : `${remaining} left today`}`
-                        : DETAIL_LEVELS.find((d) => d.id === detailLevel)?.description}
-                </span>
-                <span>AI can make mistakes. Review before use.</span>
+              <div className="mt-1 flex items-center justify-between gap-2 px-1 text-[11px] leading-4 text-[#B6B0A4]">
+                <span>{!isSignedIn ? (remaining === null ? '5 free turns/day' : `${remaining} turns left today`) : 'History saved'}</span>
+                <span>Review AI output before use.</span>
               </div>
             </div>
           </div>
@@ -1033,7 +1059,7 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
       className="mt-4 space-y-3.5"
     >
       <section className="overflow-hidden rounded-[8px] border border-[#23262B] bg-[#181B20]">
-        <div className="flex h-11 items-center justify-between border-b border-[#23262B] px-3.5">
+        <div className="flex min-h-11 flex-wrap items-center justify-between border-b border-[#23262B] px-3.5">
           <div className="flex items-center gap-2 text-xs font-medium text-[#EAE6DC]">
             <span className="h-1.5 w-1.5 rounded-[2px] bg-[#E83708]" />
             Optimized prompt
@@ -1043,7 +1069,7 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
               type="button"
               onClick={() => onRate('up')}
               aria-label="Helpful prompt"
-              className={`flex h-7 w-7 items-center justify-center rounded-[4px] transition-colors ${rating === 'up' ? 'bg-[#E83708]/20 text-[#E83708]' : 'text-[#9E988E] hover:text-[#EAE6DC]'}`}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] transition-colors ${rating === 'up' ? 'bg-[#E83708]/20 text-[#E83708]' : 'text-[#9E988E] hover:text-[#EAE6DC]'}`}
             >
               <ThumbsUp size={13} />
             </button>
@@ -1051,21 +1077,21 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
               type="button"
               onClick={() => onRate('down')}
               aria-label="Needs improvement"
-              className={`flex h-7 w-7 items-center justify-center rounded-[4px] transition-colors ${rating === 'down' ? 'bg-[#E83708]/20 text-[#E83708]' : 'text-[#9E988E] hover:text-[#EAE6DC]'}`}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] transition-colors ${rating === 'down' ? 'bg-[#E83708]/20 text-[#E83708]' : 'text-[#9E988E] hover:text-[#EAE6DC]'}`}
             >
               <ThumbsDown size={13} />
             </button>
             <button
               type="button"
               onClick={() => void handleCopyPrompt()}
-              className="flex h-7 items-center gap-1.5 rounded-[4px] px-2 text-xs text-[#9E988E] transition-colors hover:bg-white/[0.05] hover:text-[#EAE6DC]"
+              className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-[4px] px-2 text-xs text-[#9E988E] transition-colors hover:bg-white/[0.05] hover:text-[#EAE6DC]"
             >
               {copied ? <Check size={13} className="text-[#E83708]" /> : <Copy size={13} />}
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
         </div>
-        <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-4 py-3.5 font-sans text-[0.9375rem] leading-6 text-[#EAE6DC]">
+        <pre className="max-h-[min(420px,55dvh)] overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] px-4 py-3.5 font-sans text-[0.9375rem] leading-6 text-[#EAE6DC]">
           {result.prompt}
         </pre>
         <div className="flex flex-wrap items-center gap-1.5 border-t border-[#23262B] bg-[#15181C] px-3.5 py-2">
@@ -1076,7 +1102,7 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
               type="button"
               disabled={busy}
               onClick={() => onRefine(item.instruction, item.label)}
-              className="rounded-[6px] border border-[#23262B] bg-[#1A1D22] px-2.5 py-1 text-xs text-[#9E988E] transition-colors hover:border-[#E83708]/50 hover:text-[#EAE6DC] disabled:opacity-50"
+              className="min-h-11 rounded-[6px] border border-[#23262B] bg-[#1A1D22] px-2.5 py-1 text-xs text-[#9E988E] transition-colors hover:border-[#E83708]/50 hover:text-[#EAE6DC] disabled:opacity-50"
             >
               {item.label}
             </button>
@@ -1093,7 +1119,7 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
             <p className="mt-0.5 text-xs leading-4 text-[#9E988E]">Sign in to generate documentation, keep prompt history, and download a ZIP.</p>
           </div>
           <SignInButton mode="modal" {...promptStudioRedirect}>
-            <button className="rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942]">
+            <button className="min-h-11 rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942]">
               Sign in
             </button>
           </SignInButton>
@@ -1105,7 +1131,7 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
           type="button"
           disabled={busy}
           onClick={onGenerateFiles}
-          className="rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942] disabled:cursor-not-allowed disabled:opacity-50"
+          className="min-h-11 rounded-[6px] border border-[#23262B] bg-[#121417] px-3 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942] disabled:cursor-not-allowed disabled:opacity-50"
         >
           Generate supporting files
         </button>
@@ -1124,7 +1150,7 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
               <a
                 href={`/api/prompt/conversations/${encodeURIComponent(conversationId)}/download`}
                 onClick={() => trackEvent('prompt_studio.download_zip', { fileCount: result.files.length })}
-                className="inline-flex items-center gap-1.5 rounded-[6px] border border-[#23262B] bg-[#121417] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-[6px] border border-[#23262B] bg-[#121417] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942]"
               >
                 <Download size={13} /> Download ZIP
               </a>
@@ -1133,7 +1159,7 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
                 <button
                   data-track="prompt_studio.sign_in_click"
                   data-track-label="view_files"
-                  className="rounded-[6px] border border-[#23262B] bg-[#121417] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942]"
+                  className="min-h-11 rounded-[6px] border border-[#23262B] bg-[#121417] px-2.5 py-1.5 text-xs text-[#EAE6DC] transition-colors hover:border-[#343942]"
                 >
                   Sign in to view files
                 </button>
@@ -1155,7 +1181,7 @@ function PromptOutput({ result, signedIn, conversationId, activeFile, setActiveF
                     <button
                       type="button"
                       onClick={() => void copyFileContent(file.path, file.content)}
-                      className="flex h-7 items-center gap-1 rounded-[4px] px-2 text-xs text-[#9E988E] transition-colors hover:text-[#EAE6DC]"
+                      className="flex min-h-11 shrink-0 items-center gap-1 rounded-[4px] px-2 text-xs text-[#9E988E] transition-colors hover:text-[#EAE6DC]"
                     >
                       {copiedFile === file.path ? <Check size={12} className="text-[#E83708]" /> : <Copy size={12} />}
                       {copiedFile === file.path ? 'Copied' : 'Copy'}

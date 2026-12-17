@@ -98,7 +98,7 @@ export default function ScrollStudio() {
         >
           <h2
             id="process-heading"
-            className="text-3xl font-semibold leading-tight tracking-[-0.02em] text-[#F4F1E9] md:text-4xl"
+            className="font-display text-4xl font-semibold leading-none tracking-[-0.01em] text-[#F4F1E9] md:text-5xl"
           >
             You stay at the controls.
           </h2>

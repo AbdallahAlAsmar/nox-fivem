@@ -37,7 +37,7 @@ export default function ProjectsMotion() {
           <div className="max-w-xl">
             <h2
               id="products-heading"
-              className="text-3xl font-semibold tracking-[-0.02em] text-[#F4F1E9] md:text-4xl"
+              className="font-display text-4xl font-semibold leading-none tracking-[-0.01em] text-[#F4F1E9] md:text-5xl"
             >
               Choose your starting point.
             </h2>
