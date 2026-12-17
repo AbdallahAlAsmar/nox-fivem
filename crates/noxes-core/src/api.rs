@@ -109,6 +109,8 @@ pub struct ChatMessageDto {
 pub struct ChatResponse {
     pub thread_id: String,
     pub response: String,
+    #[serde(default)]
+    pub tools_used: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

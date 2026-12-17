@@ -270,7 +270,7 @@ fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
         .width(Length::Fill)
         .into(),
         ChatRole::Assistant => {
-            let hdr = row![
+            let mut hdr = row![
                 img_widget(img_widget::Handle::from_bytes(theme::NOXES_APP_ICON.to_vec()))
                     .width(Length::Fixed(18.0))
                     .height(Length::Fixed(18.0)),
@@ -282,13 +282,45 @@ fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
             .spacing(7)
             .align_y(Alignment::Center);
 
-            column![
-                hdr,
-                render_markdown_body(&entry.body),
-            ]
-            .spacing(8)
-            .width(Length::Fill)
-            .into()
+            if entry.tools.iter().any(|t| t == "propose_file_change") {
+                hdr = hdr.push(Space::new().width(Length::Fill)).push(
+                    button(
+                        text("Changes staged · Review →")
+                            .size(11)
+                            .font(theme::sans(Weight::Medium))
+                            .color(theme::CANVAS),
+                    )
+                    .on_press(Message::Navigate(Page::Changes))
+                    .padding([4, 10])
+                    .style(|_, s| theme::btn_primary(s)),
+                );
+            }
+
+            let mut msg_col = column![hdr].spacing(10).width(Length::Fill);
+
+            if !entry.tools.is_empty() {
+                let chips = entry.tools.iter().fold(row![].spacing(6), |r, t| {
+                    r.push(
+                        container(
+                            text(t.clone())
+                                .size(10)
+                                .font(theme::mono(Weight::Normal))
+                                .color(theme::TEXT_SECONDARY),
+                        )
+                        .padding([3, 8])
+                        .style(|_| theme::card(theme::CANVAS, 4.0)),
+                    )
+                });
+                msg_col = msg_col.push(chips);
+            }
+
+            msg_col = msg_col.push(render_markdown_body(&entry.body));
+
+            container(msg_col)
+                .padding([14, 18])
+                .width(Length::Fill)
+                .style(|_| theme::card(theme::SURFACE, 8.0))
+                .into()
         }
         ChatRole::System => container(
             row![
@@ -397,7 +429,7 @@ fn render_markdown_body<'a>(body: &'a str) -> Element<'a, Message> {
         {
             flush_prose(&mut blocks, &mut prose_lines);
             blocks = blocks.push(
-                text(h.replace('`', ""))
+                text(strip_md_inline(h))
                     .size(15)
                     .font(theme::sans(Weight::Medium))
                     .color(theme::TEXT),
@@ -405,7 +437,55 @@ fn render_markdown_body<'a>(body: &'a str) -> Element<'a, Message> {
             continue;
         }
 
-        let clean = raw_line.replace('`', "");
+        // Numbered section headers like "1. **Renewed-Banking**" or "1. MugShotBase64"
+        if let Some((num, rest)) = trimmed.split_once(". ") {
+            if !num.is_empty() && num.chars().all(|c| c.is_ascii_digit()) {
+                flush_prose(&mut blocks, &mut prose_lines);
+                blocks = blocks.push(
+                    row![
+                        container(
+                            text(num.to_string())
+                                .size(11)
+                                .font(theme::mono(Weight::Medium))
+                                .color(theme::ACCENT),
+                        )
+                        .padding([2, 6])
+                        .style(|_| theme::card(theme::CANVAS, 4.0)),
+                        text(strip_md_inline(rest))
+                            .size(14)
+                            .font(theme::sans(Weight::Medium))
+                            .color(theme::TEXT),
+                    ]
+                    .spacing(8)
+                    .align_y(Alignment::Center),
+                );
+                continue;
+            }
+        }
+
+        // Bullet lines "- **Label**: text" or "  - text"
+        if let Some(bullet) = trimmed.strip_prefix("- ").or_else(|| trimmed.strip_prefix("* ")) {
+            flush_prose(&mut blocks, &mut prose_lines);
+            let indent = if raw_line.starts_with("  ") { 18.0 } else { 4.0 };
+            blocks = blocks.push(
+                row![
+                    Space::new().width(Length::Fixed(indent)),
+                    container(Space::new())
+                        .width(Length::Fixed(5.0))
+                        .height(Length::Fixed(5.0))
+                        .style(|_| theme::dot(theme::ACCENT)),
+                    text(strip_md_inline(bullet))
+                        .size(13)
+                        .font(theme::sans(Weight::Normal))
+                        .color(theme::TEXT_BODY),
+                ]
+                .spacing(8)
+                .align_y(Alignment::Center),
+            );
+            continue;
+        }
+
+        let clean = strip_md_inline(raw_line);
         if clean.trim().is_empty() {
             flush_prose(&mut blocks, &mut prose_lines);
         } else {
@@ -431,4 +511,11 @@ fn render_markdown_body<'a>(body: &'a str) -> Element<'a, Message> {
     }
 
     blocks.into()
+}
+
+fn strip_md_inline(s: &str) -> String {
+    s.replace("**", "")
+        .replace('`', "")
+        .replace("\\+", "+")
+        .replace("\\-", "-")
 }

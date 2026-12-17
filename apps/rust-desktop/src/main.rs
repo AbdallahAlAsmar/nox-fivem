@@ -93,6 +93,18 @@ pub struct ChatEntry {
     pub role: ChatRole,
     pub sender: String,
     pub body: String,
+    pub tools: Vec<String>,
+}
+
+impl ChatEntry {
+    fn new(role: ChatRole, sender: impl Into<String>, body: impl Into<String>) -> Self {
+        Self {
+            role,
+            sender: sender.into(),
+            body: body.into(),
+            tools: Vec::new(),
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -122,7 +134,7 @@ pub enum Message {
     ChatQuickPrompt(String),
     ChatSend,
     NewChatThread,
-    ChatReplyFinished(Result<(String, String, String), noxes_core::ApiError>),
+    ChatReplyFinished(Result<(String, String, String, Vec<String>), noxes_core::ApiError>),
     // Verify / Git / Console / Assets
     RunVerifyServer,
     VerifyPrepared(Vec<PathBuf>),
@@ -528,11 +540,11 @@ impl App {
                     self.chat_messages.clear();
                     return Task::none();
                 }
-                self.chat_messages.push(ChatEntry {
-                    role: ChatRole::User,
-                    sender: "You".into(),
-                    body: prompt.clone(),
-                });
+                self.chat_messages.push(ChatEntry::new(
+                    ChatRole::User,
+                    "You",
+                    prompt.clone(),
+                ));
 
                 match prompt.as_str() {
                     "/caps" => {
@@ -543,10 +555,10 @@ impl App {
                             .filter(|t| t.available)
                             .map(|t| t.id.as_str())
                             .collect();
-                        self.chat_messages.push(ChatEntry {
-                            role: ChatRole::Assistant,
-                            sender: "NOXES Local".into(),
-                            body: format!(
+                        self.chat_messages.push(ChatEntry::new(
+                            ChatRole::Assistant,
+                            "NOXES Local",
+                            format!(
                                 "Detected local tools: {}. Cloud-first mode active.",
                                 if avail.is_empty() {
                                     "none".into()
@@ -554,7 +566,7 @@ impl App {
                                     avail.join(", ")
                                 }
                             ),
-                        });
+                        ));
                         return Task::none();
                     }
                     "/verify" => {
@@ -565,37 +577,37 @@ impl App {
                             .flat_map(|r| &r.diagnostics)
                             .filter(|d| d.severity == noxes_core::Severity::Error)
                             .count();
-                        self.chat_messages.push(ChatEntry {
-                            role: ChatRole::Assistant,
-                            sender: "NOXES Local".into(),
-                            body: format!(
+                        self.chat_messages.push(ChatEntry::new(
+                            ChatRole::Assistant,
+                            "NOXES Local",
+                            format!(
                                 "Verified {} local resource(s): {errs} error(s). Open Error analysis for full diagnostics.",
                                 self.verify_reports.len()
                             ),
-                        });
+                        ));
                         return Task::none();
                     }
                     "/assets" => {
                         self.asset_cards =
                             storage::scan_asset_previews(Path::new(&self.asset_dir_input));
                         self.selected_asset = (!self.asset_cards.is_empty()).then_some(0);
-                        self.chat_messages.push(ChatEntry {
-                            role: ChatRole::Assistant,
-                            sender: "NOXES Local".into(),
-                            body: format!(
+                        self.chat_messages.push(ChatEntry::new(
+                            ChatRole::Assistant,
+                            "NOXES Local",
+                            format!(
                                 "Loaded {} preview asset(s) from {}. Open 3D Studio to inspect them.",
                                 self.asset_cards.len(),
                                 self.asset_dir_input
                             ),
-                        });
+                        ));
                         return Task::none();
                     }
                     "/help" => {
-                        self.chat_messages.push(ChatEntry {
-                            role: ChatRole::Assistant,
-                            sender: "NOXES Local".into(),
-                            body: "Local commands: /caps, /verify, /assets, /clear, /help. Any other prompt streams to Noxes Cloud once signed in under Account.".into(),
-                        });
+                        self.chat_messages.push(ChatEntry::new(
+                            ChatRole::Assistant,
+                            "NOXES Local",
+                            "Local commands: /caps, /verify, /assets, /clear, /help. Any other prompt streams to Noxes Cloud once signed in under Account.",
+                        ));
                         return Task::none();
                     }
                     _ => {}
@@ -607,11 +619,11 @@ impl App {
                     .clone()
                     .filter(|t| !t.trim().is_empty())
                 else {
-                    self.chat_messages.push(ChatEntry {
-                        role: ChatRole::System,
-                        sender: "Auth required".into(),
-                        body: "Sign in under Account to send prompts to Noxes Cloud (offline commands: /caps, /verify, /assets, /help).".into(),
-                    });
+                    self.chat_messages.push(ChatEntry::new(
+                        ChatRole::System,
+                        "Auth required",
+                        "Sign in under Account to send prompts to Noxes Cloud (offline commands: /caps, /verify, /assets, /help).",
+                    ));
                     return Task::none();
                 };
 
@@ -699,7 +711,7 @@ impl App {
                             &wire_prompt,
                         )
                         .await?;
-                        Ok((srv_id, thr_id, reply.response))
+                        Ok((srv_id, thr_id, reply.response, reply.tools_used))
                     },
                     Message::ChatReplyFinished,
                 );
@@ -707,18 +719,29 @@ impl App {
             Message::ChatReplyFinished(res) => {
                 self.chat_sending = false;
                 match res {
-                    Ok((srv_id, thr_id, text_reply)) => {
+                    Ok((srv_id, thr_id, text_reply, tools_used)) => {
                         self.cfg.cloud_server_id = Some(srv_id.clone());
                         self.cfg.active_thread_id = Some(thr_id);
                         if self.server_id_input.trim().is_empty() {
-                            self.server_id_input = srv_id;
+                            self.server_id_input = srv_id.clone();
                         }
                         self.persist_cfg();
+                        let had_changes = tools_used.iter().any(|t| t == "propose_file_change");
                         self.chat_messages.push(ChatEntry {
                             role: ChatRole::Assistant,
                             sender: "NOXES Cloud".into(),
                             body: text_reply,
+                            tools: tools_used,
                         });
+                        if had_changes {
+                            if let Some(tok) = self.cfg.auth_token.clone() {
+                                let base = self.cfg.orchestrator_url.clone();
+                                return Task::perform(
+                                    async move { noxes_core::list_changes(&base, &tok, &srv_id).await },
+                                    Message::CloudChangesLoaded,
+                                );
+                            }
+                        }
                     }
                     Err(e) => {
                         if e.is_unauthorized() {
@@ -726,11 +749,11 @@ impl App {
                             self.persist_cfg();
                             self.oauth_status = Some(e.message.clone());
                         }
-                        self.chat_messages.push(ChatEntry {
-                            role: ChatRole::System,
-                            sender: "Cloud error".into(),
-                            body: e.message,
-                        });
+                        self.chat_messages.push(ChatEntry::new(
+                            ChatRole::System,
+                            "Cloud error",
+                            e.message,
+                        ));
                     }
                 }
             }

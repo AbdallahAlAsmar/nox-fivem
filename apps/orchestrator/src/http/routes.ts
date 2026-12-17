@@ -547,6 +547,7 @@ export async function registerRoutes(fastify: FastifyInstance) {
     const gateway = (fastify as any).agentGateway;
     if (!gateway) return reply.status(500).send({ error: 'Agent gateway not initialized' });
     const chunks: string[] = [];
+    const toolsUsed: string[] = [];
     let lastError: string | undefined;
     try {
       await handleChatMessage(
@@ -557,6 +558,9 @@ export async function registerRoutes(fastify: FastifyInstance) {
         body.message,
         (chunk: any) => {
           if (chunk.type === 'text') chunks.push(chunk.content);
+          if ((chunk.type === 'tool_start' || chunk.type === 'tool_call' || chunk.type === 'tool_use') && typeof chunk.name === 'string') {
+            if (!toolsUsed.includes(chunk.name)) toolsUsed.push(chunk.name);
+          }
           if (chunk.type === 'error') lastError = chunk.content;
         },
         body.selectedSkills,
@@ -584,7 +588,7 @@ export async function registerRoutes(fastify: FastifyInstance) {
       if (!agentConnected) return reply.send({ threadId: params.threadId, response: 'The AI has no response because no agent is connected to this server. Pair your FiveM server first to enable file operations and full AI assistance.' });
       return reply.send({ threadId: params.threadId, response: 'The AI did not return a response. Please try again.' });
     }
-    return { threadId: params.threadId, response: chunks.join('') };
+    return { threadId: params.threadId, response: chunks.join(''), toolsUsed };
     }
   );
 
