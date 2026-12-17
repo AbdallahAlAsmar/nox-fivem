@@ -372,9 +372,10 @@ def preset_weapon_crate(tex_px: int = 512):
     return asm
 
 
-def preset_weed_plant_mature(tex_px: int = 512, leaf_tex_dir: str = ""):
-    """Organic mature grow plant in textured terracotta pot with alpha-cutout 7-leaflet leaf cards."""
+def _build_weed_stage(stage: int, tex_px: int = 512, leaf_tex_dir: str = ""):
+    """Shared parametric grow-plant builder for stages 1 (sprout) through 4 (mature)."""
     s3d.units("mm")
+    stage = max(1, min(4, int(stage)))
     clay = s3d.pattern("perlin", 9, octaves=3, seed=2)
     clay_tex = s3d.texture(
         60,
@@ -392,8 +393,16 @@ def preset_weed_plant_mature(tex_px: int = 512, leaf_tex_dir: str = ""):
         roughness=(0.5 + 0.5 * soil_p, 0.88, 0.98),
     )
 
+    stem_top = {1: 370, 2: 640, 3: 930, 4: 1180}[stage]
+    stem_d = {1: 10, 2: 14, 3: 19, 4: 24}[stage]
+    tiers_by_stage = {
+        1: [340],
+        2: [380, 510, 610],
+        3: [400, 560, 720, 860],
+        4: [440, 620, 800, 970, 1110],
+    }
+
     leaf_sites = []
-    # Keep geometry cleanly within FiveM's 25k LOD0 prop budget
     with s3d.facets(16, smooth=True):
         pot = s3d.revolve(
             "grow_pot",
@@ -406,52 +415,57 @@ def preset_weed_plant_mature(tex_px: int = 512, leaf_tex_dir: str = ""):
         soil = s3d.at(soil, z=212)
         s3d.material(soil, "soil", texture=soil_tex)
 
-        # Organic main stem + secondary branch tiers connected to foliage & colas
-        stem = s3d.wire("main_stem", s3d.spline([(0, 0, 235), (10, -8, 520), (-8, 10, 860), (4, 0, 1180)]), d=24)
+        stem = s3d.wire(
+            "main_stem",
+            s3d.spline([(0, 0, 235), (8, -6, 235 + (stem_top - 235) * 0.45), (2, 0, stem_top)]),
+            d=stem_d,
+        )
         s3d.material(stem, "bark", color="#365c20", roughness=0.72)
 
         parts = [pot, soil, stem]
         leaf_idx = 0
-        for tier, z_pos in enumerate([440, 620, 800, 970, 1110]):
-            n_leaves = 5 if tier < 4 else 4
-            radius = 195 - tier * 24
+        for tier, z_pos in enumerate(tiers_by_stage[stage]):
+            n_leaves = 2 if stage == 1 else (3 if stage == 2 else (4 if tier < 4 else 4))
+            if stage == 4:
+                n_leaves = 5 if tier < 4 else 4
+            radius = (110 if stage == 1 else 155 if stage == 2 else 195) - tier * 22
             for j in range(n_leaves):
                 ang = math.radians(j * (360.0 / n_leaves) + tier * 33.0)
                 tip_x = math.cos(ang) * radius * 0.42
                 tip_y = math.sin(ang) * radius * 0.42
                 twig = s3d.wire(
                     f"twig_{leaf_idx}",
-                    [(0, 0, z_pos - 28), (tip_x, tip_y, z_pos - 2)],
-                    d=6,
+                    [(0, 0, z_pos - 22), (tip_x, tip_y, z_pos - 2)],
+                    d=5 if stage <= 2 else 6,
                 )
                 s3d.material(twig, "bark", color="#365c20", roughness=0.72)
                 parts.append(twig)
-                leaf_sites.append((leaf_idx, tip_x, tip_y, z_pos, ang, 195 - tier * 20))
+                card_size = (115 if stage == 1 else 150 if stage == 2 else 195) - tier * 18
+                leaf_sites.append((leaf_idx, tip_x, tip_y, z_pos, ang, max(85, card_size)))
                 leaf_idx += 1
 
-        # Mature bud colas on upper crown with supporting branches
-        for bi, (bx, by, bz, bd) in enumerate([
-            (0, 0, 1160, 74),
-            (58, 42, 990, 52),
-            (-62, 34, 960, 48),
-            (24, -66, 940, 48),
-        ]):
-            if bi > 0:
-                branch = s3d.wire(f"cola_stem_{bi}", [(0, 0, bz - 110), (bx, by, bz + 8)], d=10)
-                s3d.material(branch, "bark", color="#365c20", roughness=0.72)
-                parts.append(branch)
-            bud = s3d.sphere(f"cola_bud_{bi}", d=bd)
-            bud = s3d.scale(bud, (0.8, 0.8, 1.55))
-            bud = s3d.displace(bud, 5, 16, seed=20 + bi, step=18)
-            bud = s3d.at(bud, x=bx, y=by, z=bz)
-            s3d.material(bud, "moss", color="#4f7c2c", roughness=0.68)
-            parts.append(bud)
+        if stage >= 3:
+            buds = [(0, 0, stem_top - 10, 52 if stage == 3 else 74)]
+            if stage == 4:
+                buds += [(58, 42, 990, 52), (-62, 34, 960, 48), (24, -66, 940, 48)]
+            else:
+                buds += [(44, 30, 820, 38), (-42, -26, 780, 36)]
+            for bi, (bx, by, bz, bd) in enumerate(buds):
+                if bi > 0:
+                    branch = s3d.wire(f"cola_stem_{bi}", [(0, 0, bz - 95), (bx, by, bz + 6)], d=9)
+                    s3d.material(branch, "bark", color="#365c20", roughness=0.72)
+                    parts.append(branch)
+                bud = s3d.sphere(f"cola_bud_{bi}", d=bd)
+                bud = s3d.scale(bud, (0.8, 0.8, 1.55))
+                bud = s3d.displace(bud, 4, 16, seed=20 + bi, step=18)
+                bud = s3d.at(bud, x=bx, y=by, z=bz)
+                s3d.material(bud, "moss", color="#4f7c2c", roughness=0.68)
+                parts.append(bud)
 
-    asm = s3d.assembly("noxes_weed_plant_mature", *parts)
+    asm = s3d.assembly(f"noxes_weed_stage{stage}", *parts)
     s3d.at(asm, anchor="-Z", z=0)
     s3d.unwrap(asm)
 
-    # Attach curved alpha-cutout 7-leaflet serrated leaf cards onto the twig tips
     if leaf_tex_dir:
         leaf_mat = noxes_pbr_lib.make_leaf_card_material("NoxesSerratedLeafCard", leaf_tex_dir)
         for idx, lx, ly, lz, ang, card_len in leaf_sites:
@@ -462,10 +476,123 @@ def preset_weed_plant_mature(tex_px: int = 512, leaf_tex_dir: str = ""):
                 arch=float(card_len) * 0.14,
             )
             card.location = (lx, ly, lz - 2)
-            # Local +Y points outward along radial angle `ang` (rotate Z by ang - pi/2)
             card.rotation_euler = (math.radians(-14.0), 0.0, ang - math.pi * 0.5)
             card.data.materials.append(leaf_mat)
 
+    return asm
+
+
+def preset_weed_stage1(tex_px: int = 512, leaf_tex_dir: str = ""):
+    return _build_weed_stage(1, tex_px=tex_px, leaf_tex_dir=leaf_tex_dir)
+
+
+def preset_weed_stage2(tex_px: int = 512, leaf_tex_dir: str = ""):
+    return _build_weed_stage(2, tex_px=tex_px, leaf_tex_dir=leaf_tex_dir)
+
+
+def preset_weed_stage3(tex_px: int = 512, leaf_tex_dir: str = ""):
+    return _build_weed_stage(3, tex_px=tex_px, leaf_tex_dir=leaf_tex_dir)
+
+
+def preset_weed_plant_mature(tex_px: int = 512, leaf_tex_dir: str = ""):
+    """Organic mature grow plant in textured terracotta pot with alpha-cutout 7-leaflet leaf cards."""
+    return _build_weed_stage(4, tex_px=tex_px, leaf_tex_dir=leaf_tex_dir)
+
+
+def preset_seed_pack(tex_px: int = 512):
+    """Foil cannabis seed pouch with crimped seals and NOXES vermilion label band."""
+    s3d.units("mm")
+    foil_p = s3d.pattern("perlin", 12, octaves=2, seed=4)
+    foil_tex = s3d.texture(
+        40, px=tex_px, height=0.04 * foil_p,
+        color=(0.5 + 0.5 * foil_p, "#1d2226", "#2c333a"),
+        roughness=(0.5 + 0.5 * foil_p, 0.25, 0.42),
+    )
+    pouch = s3d.loft(
+        "seed_pouch",
+        s3d.station(0, 120, 28, n=3.2),
+        s3d.station(80, 118, 22, n=2.8),
+        s3d.station(170, 116, 6, n=3.6),
+    )
+    s3d.material(pouch, "plastic", texture=foil_tex)
+    crimp_top = s3d.extrude("crimp_top", s3d.rect(120, 8, r=1), 16)
+    crimp_top = s3d.at(crimp_top, z=170)
+    s3d.material(crimp_top, "brushed_steel", color="#3a4048", roughness=0.35, metallic=0.8)
+    label = s3d.box("front_label", 92, 3, 64)
+    label = s3d.at(label, y=-11.5, z=84)
+    s3d.material(label, "painted_metal", color="#e83708", roughness=0.38, metallic=0.25)
+    asm = s3d.assembly("noxes_seed_pack", pouch, crimp_top, label)
+    s3d.at(asm, anchor="-Z", z=0)
+    s3d.unwrap(asm)
+    return asm
+
+
+def preset_fertilizer_bag(tex_px: int = 512):
+    """Puffed standing nutrient fertilizer bag with rolled cuff and printed panel."""
+    s3d.units("mm")
+    sack_p = s3d.pattern("cells", 2.8, octaves=2, seed=9)
+    sack_tex = s3d.texture(
+        70, px=tex_px, height=0.14 * sack_p,
+        color=(0.5 + 0.5 * sack_p, "#2b3b24", "#3c5233"),
+        roughness=(0.5 + 0.5 * sack_p, 0.65, 0.85),
+    )
+    bag = s3d.loft(
+        "fertilizer_sack",
+        s3d.station(0, 310, 165, n=2.8),
+        s3d.station(200, 295, 145, n=2.4),
+        s3d.station(430, 265, 42, n=3.4),
+    )
+    s3d.material(bag, "fabric", texture=sack_tex)
+    cuff = s3d.extrude("top_cuff", s3d.rect(275, 48, r=12), 28)
+    cuff = s3d.at(cuff, z=430)
+    s3d.material(cuff, "fabric", color="#222e1d", roughness=0.82)
+    band = s3d.box("nutrient_band", 220, 6, 135)
+    band = s3d.at(band, y=-72, z=235)
+    s3d.material(band, "painted_metal", color="#e83708", roughness=0.42, metallic=0.2)
+    asm = s3d.assembly("noxes_fertilizer_bag", bag, cuff, band)
+    s3d.at(asm, anchor="-Z", z=0)
+    s3d.unwrap(asm)
+    return asm
+
+
+def preset_grow_rack(tex_px: int = 512):
+    """Modular MLO interior steel hydroponic grow rack with 3 shelves & LED grow light bar."""
+    s3d.units("mm")
+    steel_p = s3d.pattern("perlin", 24, octaves=2, seed=15)
+    rack_tex = s3d.texture(
+        60, px=tex_px, height=0.05 * steel_p,
+        color=(0.5 + 0.5 * steel_p, "#25292e", "#363c44"),
+        roughness=(0.5 + 0.5 * steel_p, 0.30, 0.48),
+    )
+    parts = []
+    for px in (-620, 620):
+        for py in (-270, 270):
+            post = s3d.extrude(f"post_{px}_{py}", s3d.rect(36, 36, r=4), 1820)
+            post = s3d.at(post, x=px, y=py)
+            s3d.material(post, "brushed_steel", texture=rack_tex)
+            parts.append(post)
+    for si, sz in enumerate((160, 880, 1680)):
+        shelf = s3d.extrude(f"shelf_{si}", s3d.rect(1280, 580, r=8), 28)
+        shelf = s3d.at(shelf, z=sz)
+        s3d.material(shelf, "brushed_steel", texture=rack_tex)
+        parts.append(shelf)
+    for ti, tx in enumerate((-300, 300)):
+        tray = s3d.extrude(f"drip_tray_{ti}", s3d.rect(540, 480, r=14), 48)
+        tray = s3d.pocket(tray, s3d.rect(500, 440, r=8), depth=36, on=tray.face("top"))
+        tray = s3d.at(tray, x=tx, z=188)
+        s3d.material(tray, "plastic", color="#181b1e", roughness=0.58)
+        parts.append(tray)
+    hood = s3d.extrude("led_hood", s3d.rect(1080, 220, r=10), 42)
+    hood = s3d.at(hood, z=1620)
+    s3d.material(hood, "brushed_steel", texture=rack_tex)
+    parts.append(hood)
+    uv_bar = s3d.box("uv_led_bar", 1020, 160, 10)
+    uv_bar = s3d.at(uv_bar, z=1614)
+    s3d.material(uv_bar, "light", color="#d86bff", emission=6.0)
+    parts.append(uv_bar)
+    asm = s3d.assembly("noxes_grow_rack", *parts)
+    s3d.at(asm, anchor="-Z", z=0)
+    s3d.unwrap(asm)
     return asm
 
 
@@ -473,7 +600,13 @@ PRESETS = {
     "tactical_smg": preset_tactical_smg,
     "watering_can_pro": preset_watering_can_pro,
     "weapon_crate": preset_weapon_crate,
+    "weed_stage1": preset_weed_stage1,
+    "weed_stage2": preset_weed_stage2,
+    "weed_stage3": preset_weed_stage3,
     "weed_plant_mature": preset_weed_plant_mature,
+    "seed_pack": preset_seed_pack,
+    "fertilizer_bag": preset_fertilizer_bag,
+    "grow_rack": preset_grow_rack,
 }
 
 
@@ -566,8 +699,8 @@ def run_job(job_path: str):
     if preset:
         if preset not in PRESETS:
             raise ValueError(f"Unknown sand3d preset '{preset}'. Valid: {sorted(PRESETS.keys())}")
-        if preset == "weed_plant_mature":
-            result = preset_weed_plant_mature(tex_px=tex_px, leaf_tex_dir=output_dir)
+        if preset in ("weed_stage1", "weed_stage2", "weed_stage3", "weed_plant_mature"):
+            result = PRESETS[preset](tex_px=tex_px, leaf_tex_dir=output_dir)
         else:
             result = PRESETS[preset](tex_px=tex_px)
     elif custom_code:
@@ -609,7 +742,7 @@ def run_job(job_path: str):
     noxes_pbr_lib.enrich_scene_materials_with_cc0_pbr()
 
     glb_path = os.path.join(output_dir, f"{asset_name}.glb")
-    if preset == "weed_plant_mature":
+    if preset in ("weed_stage1", "weed_stage2", "weed_stage3", "weed_plant_mature"):
         # Export entire scene (including alpha-cutout leaf cards) scaled from mm -> metres
         scale_factor = 0.001 if s3d.units() == "mm" else 1.0
         for obj in bpy.data.objects:

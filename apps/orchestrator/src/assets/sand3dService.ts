@@ -12,7 +12,13 @@ export type Sand3dPreset =
   | 'tactical_smg'
   | 'watering_can_pro'
   | 'weapon_crate'
-  | 'weed_plant_mature';
+  | 'weed_stage1'
+  | 'weed_stage2'
+  | 'weed_stage3'
+  | 'weed_plant_mature'
+  | 'seed_pack'
+  | 'fertilizer_bag'
+  | 'grow_rack';
 
 export interface Sand3dJobRequest {
   assetName: string;
@@ -183,7 +189,18 @@ export async function get3dSkillContext(
     sand3dGuides: guidesOut,
     sand3dApiSummary,
     cc0TextureSources: queryAwesomeBlenderCatalog('pbr_texture'),
-    availablePresets: ['tactical_smg', 'watering_can_pro', 'weapon_crate', 'weed_plant_mature'],
+    availablePresets: [
+      'tactical_smg',
+      'watering_can_pro',
+      'weapon_crate',
+      'weed_stage1',
+      'weed_stage2',
+      'weed_stage3',
+      'weed_plant_mature',
+      'seed_pack',
+      'fertilizer_bag',
+      'grow_rack',
+    ],
   };
 }
 

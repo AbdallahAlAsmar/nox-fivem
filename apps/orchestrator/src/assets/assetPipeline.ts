@@ -381,7 +381,14 @@ async function findWorkerScript(): Promise<string | null> {
 
 function pickSand3dPreset(item: AssetJobItem): Sand3dPreset | null {
   if (item.template === 'watering_can') return 'watering_can_pro';
-  if (item.template === 'weed_stage' && item.stage === 4) return 'weed_plant_mature';
+  if (item.template === 'seed_pack') return 'seed_pack';
+  if (item.template === 'fertilizer_bag') return 'fertilizer_bag';
+  if (item.template === 'weed_stage') {
+    if (item.stage === 1) return 'weed_stage1';
+    if (item.stage === 2) return 'weed_stage2';
+    if (item.stage === 3) return 'weed_stage3';
+    if (item.stage === 4) return 'weed_plant_mature';
+  }
   return null;
 }
 

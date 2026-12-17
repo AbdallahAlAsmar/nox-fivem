@@ -16,6 +16,7 @@ pub struct LocalServer {
 #[derive(Debug, Clone)]
 pub struct AssetPreviewCard {
     pub name: String,
+    pub glb_path: PathBuf,
     pub icon_path: Option<PathBuf>,
     pub glb_summary: String,
     pub version: Option<u32>,
@@ -56,49 +57,161 @@ pub fn save_servers(servers: &[LocalServer]) -> Result<(), String> {
 }
 
 pub fn scan_asset_previews(base: &Path) -> Vec<AssetPreviewCard> {
-    let glb_dir = base.join("preview_glb");
-    let icon_dir = base.join("icons");
-    let Ok(entries) = std::fs::read_dir(&glb_dir) else {
-        return Vec::new();
-    };
+    let candidate_glb_dirs = [
+        base.join("fivem_resource").join("preview_glb"),
+        base.join("preview_glb"),
+        base.to_path_buf(),
+    ];
+    let candidate_icon_dirs = [
+        base.join("fivem_resource").join("icons"),
+        base.join("icons"),
+        base.to_path_buf(),
+    ];
     let mut cards = Vec::new();
-    for entry in entries.flatten() {
-        let p = entry.path();
-        if p.extension().and_then(|e| e.to_str()) != Some("glb") {
+    let mut seen_names = std::collections::HashSet::new();
+    for glb_dir in candidate_glb_dirs {
+        let Ok(entries) = std::fs::read_dir(&glb_dir) else {
             continue;
+        };
+        for entry in entries.flatten() {
+            let p = entry.path();
+            if p.extension().and_then(|e| e.to_str()) != Some("glb") {
+                continue;
+            }
+            let stem = p
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or("asset")
+                .to_string();
+            if !seen_names.insert(stem.clone()) {
+                continue;
+            }
+            let icon_path = candidate_icon_dirs
+                .iter()
+                .map(|d| d.join(format!("{stem}.png")))
+                .find(|c| c.is_file());
+            let (glb_summary, version, bytes, meshes, primitives, materials) =
+                match noxes_core::inspect_glb(&p) {
+                    Ok(s) => (
+                        format!("{} meshes · {} mats · {} KB", s.meshes, s.materials, s.bytes / 1024),
+                        Some(s.version),
+                        Some(s.bytes as u64),
+                        Some(s.meshes),
+                        Some(s.primitives),
+                        Some(s.materials),
+                    ),
+                    Err(e) => (format!("GLB error: {e}"), None, None, None, None, None),
+                };
+            cards.push(AssetPreviewCard {
+                name: stem,
+                glb_path: p,
+                icon_path,
+                glb_summary,
+                version,
+                bytes,
+                meshes,
+                primitives,
+                materials,
+            });
         }
-        let stem = p
-            .file_stem()
-            .and_then(|s| s.to_str())
-            .unwrap_or("asset")
-            .to_string();
-        let icon_candidate = icon_dir.join(format!("{stem}.png"));
-        let icon_path = icon_candidate.is_file().then_some(icon_candidate);
-        let (glb_summary, version, bytes, meshes, primitives, materials) =
-            match noxes_core::inspect_glb(&p) {
-                Ok(s) => (
-                    format!("{} meshes · {} mats · {} KB", s.meshes, s.materials, s.bytes / 1024),
-                    Some(s.version),
-                    Some(s.bytes as u64),
-                    Some(s.meshes),
-                    Some(s.primitives),
-                    Some(s.materials),
-                ),
-                Err(e) => (format!("GLB error: {e}"), None, None, None, None, None),
-            };
-        cards.push(AssetPreviewCard {
-            name: stem,
-            icon_path,
-            glb_summary,
-            version,
-            bytes,
-            meshes,
-            primitives,
-            materials,
-        });
     }
     cards.sort_by(|a, b| a.name.cmp(&b.name));
     cards
+}
+
+pub fn install_asset_to_fivem(
+    asset_dir: &Path,
+    card: &AssetPreviewCard,
+    server_path: &Path,
+) -> Result<String, String> {
+    let resources_root = [server_path.join("resources"), server_path.join("server-data/resources")]
+        .into_iter()
+        .find(|p| p.is_dir())
+        .ok_or_else(|| "Selected server has no resources/ directory.".to_string())?;
+
+    let safe_name: String = card
+        .name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' { c.to_ascii_lowercase() } else { '_' })
+        .collect();
+    let res_name = if safe_name.starts_with("noxes_") {
+        safe_name
+    } else {
+        format!("noxes_{safe_name}")
+    };
+    let dest_root = resources_root.join(&res_name);
+    let stream_dir = dest_root.join("stream");
+    let data_dir = dest_root.join("data");
+    let img_dir = dest_root.join("web").join("images");
+    std::fs::create_dir_all(&stream_dir).map_err(|e| format!("Failed creating stream/: {e}"))?;
+    std::fs::create_dir_all(&img_dir).map_err(|e| format!("Failed creating web/images/: {e}"))?;
+
+    // Copy GLB into stream/
+    if card.glb_path.is_file() {
+        std::fs::copy(&card.glb_path, stream_dir.join(format!("{}.glb", card.name)))
+            .map_err(|e| format!("Failed copying GLB: {e}"))?;
+    }
+    // Copy icon into web/images/
+    if let Some(icon) = &card.icon_path {
+        if icon.is_file() {
+            let _ = std::fs::copy(icon, img_dir.join(format!("{}.png", card.name)));
+        }
+    }
+    // Copy CodeWalker XMLs if present
+    for xml_src in [asset_dir.join("fivem_resource").join("stream_xml"), asset_dir.join("stream_xml")] {
+        if let Ok(entries) = std::fs::read_dir(&xml_src) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.extension().and_then(|e| e.to_str()) == Some("xml") {
+                    if let Some(fname) = p.file_name() {
+                        let _ = std::fs::copy(&p, stream_dir.join(fname));
+                    }
+                }
+            }
+        }
+    }
+    // Copy .meta files if present
+    let mut has_weapons_meta = false;
+    for meta_src in [asset_dir.join("fivem_resource").join("data"), asset_dir.join("data")] {
+        if let Ok(entries) = std::fs::read_dir(&meta_src) {
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.extension().and_then(|e| e.to_str()) == Some("meta") {
+                    let _ = std::fs::create_dir_all(&data_dir);
+                    if let Some(fname) = p.file_name() {
+                        if fname.to_string_lossy() == "weapons.meta" {
+                            has_weapons_meta = true;
+                        }
+                        let _ = std::fs::copy(&p, data_dir.join(fname));
+                    }
+                }
+            }
+        }
+    }
+    // Copy or generate fxmanifest.lua
+    let manifest_src = [
+        asset_dir.join("fivem_resource").join("fxmanifest.lua"),
+        asset_dir.join("fxmanifest.lua"),
+    ]
+    .into_iter()
+    .find(|p| p.is_file());
+    if let Some(src) = manifest_src {
+        let _ = std::fs::copy(src, dest_root.join("fxmanifest.lua"));
+    } else {
+        let data_block = if has_weapons_meta {
+            "\nfiles { 'data/weapons.meta', 'web/images/*.png' }\ndata_file 'WEAPONINFO_FILE' 'data/weapons.meta'\n"
+        } else {
+            "\nfiles { 'web/images/*.png' }\n"
+        };
+        let manifest = format!(
+            "fx_version 'cerulean'\ngame 'gta5'\n\nauthor 'NOXES Studio'\ndescription 'Installed 3D asset: {}'\nversion '1.0.0'\n{}",
+            card.name, data_block
+        );
+        std::fs::write(dest_root.join("fxmanifest.lua"), manifest)
+            .map_err(|e| format!("Failed writing fxmanifest.lua: {e}"))?;
+    }
+
+    Ok(format!("Installed '{}' -> {} (add `ensure {}` to server.cfg)", card.name, dest_root.display(), res_name))
 }
 
 pub fn inspect_server(path: &Path, cancel: &AtomicBool) -> Result<LocalServer, String> {

@@ -14,6 +14,8 @@ pub fn view<'a>(
     asset_dir: &'a str,
     cards: &'a [AssetPreviewCard],
     selected: Option<usize>,
+    selected_server_name: Option<&'a str>,
+    install_status: Option<&'a str>,
 ) -> Element<'a, Message> {
     let mut content = column![
         widgets::page_header(
@@ -126,14 +128,19 @@ pub fn view<'a>(
     row![
         main_scroll,
         widgets::hairline_v(),
-        asset_inspector(cards, selected),
+        asset_inspector(cards, selected, selected_server_name, install_status),
     ]
     .width(Length::Fill)
     .height(Length::Fill)
     .into()
 }
 
-fn asset_inspector<'a>(cards: &'a [AssetPreviewCard], selected: Option<usize>) -> Element<'a, Message> {
+fn asset_inspector<'a>(
+    cards: &'a [AssetPreviewCard],
+    selected: Option<usize>,
+    selected_server_name: Option<&'a str>,
+    install_status: Option<&'a str>,
+) -> Element<'a, Message> {
     let mut col = column![
         text("Asset inspector")
             .size(13)
@@ -193,7 +200,32 @@ fn asset_inspector<'a>(cards: &'a [AssetPreviewCard], selected: Option<usize>) -
             .push(widgets::hairline_h())
             .push(widgets::kv_row("Pivot", "Ground Z = 0"))
             .push(widgets::kv_row("Export", "MIT szio XML"))
-            .push(widgets::kv_row("PyMateria", "Local opt-in"));
+            .push(widgets::kv_row("PyMateria", "Local opt-in"))
+            .push(widgets::hairline_h())
+            .push(
+                button(
+                    text(
+                        selected_server_name
+                            .map(|s| format!("Install to {s}/resources"))
+                            .unwrap_or_else(|| "Select a FiveM server first".to_string()),
+                    )
+                    .size(12)
+                    .font(theme::sans(Weight::Medium))
+                    .color(theme::CANVAS),
+                )
+                .on_press_maybe(selected_server_name.map(|_| Message::InstallAssetToServer))
+                .padding([9, 12])
+                .width(Length::Fill)
+                .style(|_, s| theme::btn_primary(s)),
+            );
+        if let Some(status) = install_status {
+            col = col.push(
+                text(status)
+                    .size(11)
+                    .font(theme::mono(Weight::Normal))
+                    .color(theme::TEXT_MUTED),
+            );
+        }
     } else {
         col = col.push(
             text("Click any asset card to inspect its GLB header and preview icon.")

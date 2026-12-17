@@ -131,6 +131,7 @@ pub enum Message {
     AssetDirChanged(String),
     RefreshAssets,
     SelectAsset(usize),
+    InstallAssetToServer,
     // Cloud Sync & Account
     StartBrowserSignIn,
     OAuthFinished(Result<String, String>),
@@ -206,6 +207,7 @@ struct App {
     asset_dir_input: String,
     asset_cards: Vec<AssetPreviewCard>,
     selected_asset: Option<usize>,
+    install_asset_status: Option<String>,
     titlebar_applied: bool,
 }
 
@@ -286,6 +288,7 @@ impl App {
                 asset_dir_input: default_assets_dir,
                 asset_cards,
                 selected_asset,
+                install_asset_status: None,
                 titlebar_applied: false,
             },
             initial_task,
@@ -723,10 +726,33 @@ impl App {
                 self.asset_cards =
                     storage::scan_asset_previews(Path::new(self.asset_dir_input.trim()));
                 self.selected_asset = (!self.asset_cards.is_empty()).then_some(0);
+                self.install_asset_status = None;
             }
             Message::SelectAsset(i) => {
                 if i < self.asset_cards.len() {
                     self.selected_asset = Some(i);
+                    self.install_asset_status = None;
+                }
+            }
+            Message::InstallAssetToServer => {
+                let Some(card) = self.selected_asset.and_then(|i| self.asset_cards.get(i)) else {
+                    return Task::none();
+                };
+                let Some(srv) = self.selected.and_then(|i| self.servers.get(i)) else {
+                    self.install_asset_status = Some("Select a FiveM server under Servers first.".into());
+                    return Task::none();
+                };
+                match storage::install_asset_to_fivem(
+                    Path::new(self.asset_dir_input.trim()),
+                    card,
+                    Path::new(&srv.path),
+                ) {
+                    Ok(msg) => {
+                        self.install_asset_status = Some(msg);
+                    }
+                    Err(err) => {
+                        self.install_asset_status = Some(err);
+                    }
                 }
             }
 
@@ -1259,9 +1285,13 @@ impl App {
                 error: self.error.as_deref(),
             }),
             Page::Resources => views::resources::view(selected_srv, &self.resource_query),
-            Page::Assets => {
-                views::studio_3d::view(&self.asset_dir_input, &self.asset_cards, self.selected_asset)
-            }
+            Page::Assets => views::studio_3d::view(
+                &self.asset_dir_input,
+                &self.asset_cards,
+                self.selected_asset,
+                selected_srv.map(|s| s.name.as_str()),
+                self.install_asset_status.as_deref(),
+            ),
             Page::Changes => views::changes::view(views::changes::ChangesProps {
                 git_summary: &self.git_summary,
                 git_commits: &self.git_commits,

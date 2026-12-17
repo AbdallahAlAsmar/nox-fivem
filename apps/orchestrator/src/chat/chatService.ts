@@ -426,7 +426,13 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
         'tactical_smg',
         'watering_can_pro',
         'weapon_crate',
+        'weed_stage1',
+        'weed_stage2',
+        'weed_stage3',
         'weed_plant_mature',
+        'seed_pack',
+        'fertilizer_bag',
+        'grow_rack',
       ];
       const preset =
         typeof args?.preset === 'string' && validPresets.includes(args.preset as Sand3dPreset)
