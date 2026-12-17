@@ -29,7 +29,6 @@ export default function Hero() {
   const [activeTab, setActiveTab] = useState<'prompt' | 'fivem'>('prompt');
   const [demoAi, setDemoAi] = useState<DemoKey>('claude');
   const reduceMotion = useReducedMotion();
-  const demo = PROMPT_DEMOS[demoAi];
 
   const ease = [0.16, 1, 0.3, 1] as const;
 
@@ -156,6 +155,7 @@ export default function Hero() {
                         <button
                           key={key}
                           type="button"
+                          aria-pressed={active}
                           onClick={() => setDemoAi(key)}
                           className={`relative min-h-11 rounded-[6px] border px-2.5 py-2 text-xs font-medium transition-colors duration-150 ${
                             active
@@ -177,32 +177,40 @@ export default function Hero() {
                   </div>
                 </div>
 
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={demoAi}
-                    initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? undefined : { opacity: 0, y: -4 }}
-                    transition={{ duration: 0.16, ease }}
-                  >
-                    <div className="mt-4 rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3.5">
-                      <p className="text-xs text-[#9E988E]">Rough input</p>
-                      <p className="mt-1 text-sm text-[#F4F1E9]">{demo.input}</p>
-                    </div>
+                {/* All samples share a grid cell, reserving the tallest sample. */}
+                <div className="grid">
+                  {(Object.keys(PROMPT_DEMOS) as DemoKey[]).map((key) => {
+                    const demo = PROMPT_DEMOS[key];
+                    const active = demoAi === key;
+                    return (
+                      <motion.div
+                        key={key}
+                        aria-hidden={!active}
+                        initial={false}
+                        animate={{ opacity: active ? 1 : 0 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.15, ease }}
+                        className={`min-w-0 [grid-area:1/1] ${active ? 'visible' : 'invisible pointer-events-none'}`}
+                      >
+                        <div className="mt-4 rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3.5">
+                          <p className="text-xs text-[#9E988E]">Rough input</p>
+                          <p className="mt-1 text-sm text-[#F4F1E9]">{demo.input}</p>
+                        </div>
 
-                    <div className="mt-3 rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3.5">
-                      <div className="flex items-center justify-between border-b border-[#23262B] pb-2">
-                        <span className="flex items-center gap-1.5 text-xs font-medium text-[#F4F1E9]">
-                          <Sparkles size={12} className="text-[#E83708]" /> Structured for {demo.label}
-                        </span>
-                        <span className="font-mono text-xs text-[#9E988E]">Detailed</span>
-                      </div>
-                      <pre className="mt-2.5 whitespace-pre-wrap font-mono text-xs leading-5 text-[#F4F1E9] sm:leading-6">
-                        {demo.output}
-                      </pre>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
+                        <div className="mt-3 rounded-[6px] border border-[#23262B] bg-[#0B0C0E] p-3.5">
+                          <div className="flex items-center justify-between border-b border-[#23262B] pb-2">
+                            <span className="flex items-center gap-1.5 text-xs font-medium text-[#F4F1E9]">
+                              <Sparkles size={12} className="text-[#E83708]" /> Structured for {demo.label}
+                            </span>
+                            <span className="font-mono text-xs text-[#9E988E]">Detailed</span>
+                          </div>
+                          <pre className="mt-2.5 whitespace-pre-wrap break-words font-mono text-xs leading-5 text-[#F4F1E9] [overflow-wrap:anywhere] sm:leading-6">
+                            {demo.output}
+                          </pre>
+                        </div>
+                      </motion.div>
+                    );
+                  })}
+                </div>
               </motion.div>
             ) : (
               <motion.div
