@@ -626,6 +626,32 @@ impl App {
                     .and_then(|i| self.servers.get(i))
                     .map(|s| s.name.clone())
                     .unwrap_or_else(|| "NOXES Studio Workspace".into());
+
+                let mut wire_prompt = prompt.clone();
+                let lower = prompt.to_lowercase();
+                if !self.verify_reports.is_empty()
+                    && (lower.contains("error") || lower.contains("fix") || lower.contains("verify"))
+                {
+                    let mut diag_lines = Vec::new();
+                    for rep in &self.verify_reports {
+                        for d in rep.diagnostics.iter().take(5) {
+                            diag_lines.push(format!(
+                                "- {} [{}] {} ({}): {}",
+                                rep.resource_path, d.tool, d.file, d.rule, d.message
+                            ));
+                            if diag_lines.len() >= 15 {
+                                break;
+                            }
+                        }
+                        if diag_lines.len() >= 15 {
+                            break;
+                        }
+                    }
+                    if !diag_lines.is_empty() {
+                        wire_prompt.push_str("\n\n[Local Error Analysis Diagnostics]\n");
+                        wire_prompt.push_str(&diag_lines.join("\n"));
+                    }
+                }
                 let local_dir = self
                     .selected
                     .and_then(|i| self.servers.get(i))
@@ -670,7 +696,7 @@ impl App {
                             &base_url,
                             &token,
                             &thr_id,
-                            &prompt,
+                            &wire_prompt,
                         )
                         .await?;
                         Ok((srv_id, thr_id, reply.response))
@@ -985,6 +1011,12 @@ impl App {
                         list.len()
                     ));
                     self.cloud_servers = list;
+                    if self.agent_handle.is_none() && !self.agent_connecting && self.selected.is_some() {
+                        if !self.session_token_input.trim().is_empty() {
+                            return self.update(Message::ConnectAgent);
+                        }
+                        return self.update(Message::AutoPairAgent);
+                    }
                 }
                 Err(e) => {
                     if e.is_unauthorized() {
