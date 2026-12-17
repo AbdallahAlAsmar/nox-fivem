@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { authedFetch, AuthError } from '@/lib/auth-fetch';
+import { ORCHESTRATOR_URL } from '@/lib/config';
 import { useAuth } from '@clerk/nextjs';
 
 interface AgentStatus {
@@ -31,7 +32,7 @@ export function AgentStatusProvider({ children }: { children: ReactNode }) {
   });
   const [isChecking, setIsChecking] = useState(true);
 
-  const orchestratorUrl = process.env.NEXT_PUBLIC_ORCHESTRATOR_URL || 'http://89.168.96.147:3001';
+  const orchestratorUrl = ORCHESTRATOR_URL;
   const wsUrl = orchestratorUrl.replace('http://', 'ws://').replace('https://', 'wss://');
 
   // Initialize WebSocket connection only when authenticated
@@ -47,10 +48,9 @@ export function AgentStatusProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     const connect = async () => {
-      // Guard against malformed derivation (e.g. proxy-relative base URL) —
-      // skip connecting rather than throwing inside the effect.
+      // Proxy-relative base URLs (e.g. `/api/orchestrator`) cannot open a direct
+      // WebSocket; skip cleanly and rely on the REST polling fallback below.
       if (!/^wss?:\/\//.test(wsUrl)) {
-        console.warn('[AgentStatus] Invalid WS URL, skipping connection:', wsUrl);
         setIsChecking(false);
         return;
       }

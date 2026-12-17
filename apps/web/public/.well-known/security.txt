@@ -1,0 +1,5 @@
+Contact: mailto:security@noxes.dev
+Expires: 2027-12-01T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://noxes.dev/.well-known/security.txt
+Policy: https://noxes.dev/privacy

@@ -1,3 +1,4 @@
+import { headers } from 'next/headers';
 import { Inter, Barlow_Condensed, JetBrains_Mono } from 'next/font/google';
 import { ClerkProvider } from '@clerk/nextjs';
 import { ThemeProvider } from '@/context/ThemeContext';
@@ -61,6 +62,10 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Reading request headers ensures per-request SSR so Next.js applies the
+  // middleware CSP nonce to hydrated scripts on public and authenticated routes.
+  headers().get('x-nonce');
+
   return (
     <html lang="en" className="dark">
       <head>
