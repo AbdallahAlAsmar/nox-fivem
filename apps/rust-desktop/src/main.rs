@@ -101,6 +101,7 @@ pub enum Message {
     InitTheme,
     // Servers
     AddServer,
+    FolderPicked(Result<Option<std::path::PathBuf>, String>),
     ScanComplete(u64, Result<LocalServer, String>),
     CancelScan,
     ReloadWorkspace,
@@ -388,29 +389,37 @@ impl App {
             }
             Message::AddServer => {
                 self.error = None;
-                match storage::choose_server_folder() {
-                    Ok(Some(path)) => {
-                        let scan_id = self.scan_id.wrapping_add(1);
-                        let cancel = Arc::new(AtomicBool::new(false));
-                        let wc = Arc::clone(&cancel);
-                        self.scan_id = scan_id;
-                        self.scan_cancel = Some(cancel);
-                        self.scanning = true;
-                        return Task::perform(
-                            async move {
-                                tokio::task::spawn_blocking(move || {
-                                    storage::inspect_server(&path, &wc)
-                                })
-                                .await
-                                .map_err(|_| "Folder scan stopped unexpectedly.".to_string())?
-                            },
-                            move |res| Message::ScanComplete(scan_id, res),
-                        );
-                    }
-                    Ok(None) => {}
-                    Err(e) => self.error = Some(e),
-                }
+                return Task::perform(
+                    async {
+                        tokio::task::spawn_blocking(storage::choose_server_folder)
+                            .await
+                            .map_err(|_| "Folder picker stopped unexpectedly.".to_string())?
+                    },
+                    Message::FolderPicked,
+                );
             }
+            Message::FolderPicked(res) => match res {
+                Ok(Some(path)) => {
+                    let scan_id = self.scan_id.wrapping_add(1);
+                    let cancel = Arc::new(AtomicBool::new(false));
+                    let wc = Arc::clone(&cancel);
+                    self.scan_id = scan_id;
+                    self.scan_cancel = Some(cancel);
+                    self.scanning = true;
+                    return Task::perform(
+                        async move {
+                            tokio::task::spawn_blocking(move || {
+                                storage::inspect_server(&path, &wc)
+                            })
+                            .await
+                            .map_err(|_| "Folder scan stopped unexpectedly.".to_string())?
+                        },
+                        move |r| Message::ScanComplete(scan_id, r),
+                    );
+                }
+                Ok(None) => {}
+                Err(e) => self.error = Some(e),
+            },
             Message::ScanComplete(id, res) => {
                 if id != self.scan_id {
                     return Task::none();
