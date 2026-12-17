@@ -113,7 +113,7 @@ pub fn view<'a>(
         content = content.push(widgets::empty_state(
             Icon::Errors,
             "No verification run yet",
-            "Click Run verification to scan up to 15 local resources in your selected FiveM server without editing any files.",
+            "Click Run verification to scan your local FiveM resources (fxmanifest, CfxLua, SQL, NUI, Selene) without editing any files.",
             "Run verification",
             Message::RunVerifyServer,
         ));

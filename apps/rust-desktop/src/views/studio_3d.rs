@@ -10,20 +10,68 @@ use iced::widget::image as img_widget;
 use iced::widget::{button, column, container, row, scrollable, text, text_input, Space};
 use iced::{Alignment, Element, Length};
 
-pub fn view<'a>(
-    asset_dir: &'a str,
-    cards: &'a [AssetPreviewCard],
-    selected: Option<usize>,
-    selected_server_name: Option<&'a str>,
-    install_status: Option<&'a str>,
-) -> Element<'a, Message> {
+pub struct Studio3dProps<'a> {
+    pub asset_dir: &'a str,
+    pub cards: &'a [AssetPreviewCard],
+    pub selected: Option<usize>,
+    pub selected_server_name: Option<&'a str>,
+    pub install_status: Option<&'a str>,
+    pub gen_name: &'a str,
+    pub gen_prompt: &'a str,
+    pub generating: bool,
+    pub gen_status: Option<&'a str>,
+    pub signed_in: bool,
+}
+
+pub fn view<'a>(p: Studio3dProps<'a>) -> Element<'a, Message> {
     let mut content = column![
         widgets::page_header(
             "3D Studio",
-            "Inspect Blender-built GLB v2 meshes, material budgets, and 512px inventory icons.",
+            "Generate custom GLB v2 props in Noxes Cloud or inspect local 512px inventory assets.",
         ),
+        container(
+            column![
+                text("Generate 3D asset (Cloud AI)")
+                    .size(13)
+                    .font(theme::sans(Weight::Medium))
+                    .color(theme::TEXT),
+                row![
+                    text_input("prop_noxes_custom", p.gen_name)
+                        .on_input(Message::StudioNameChanged)
+                        .padding([9, 12])
+                        .size(13)
+                        .font(theme::mono(Weight::Normal))
+                        .style(theme::input_style)
+                        .width(Length::Fixed(210.0)),
+                    text_input(
+                        "Describe a FiveM prop, weapon, plant, or vehicle…",
+                        p.gen_prompt
+                    )
+                    .on_input(Message::StudioPromptChanged)
+                    .on_submit(Message::GenerateStudio3D)
+                    .padding([9, 12])
+                    .size(13)
+                    .style(theme::input_style)
+                    .width(Length::Fill),
+                    button(
+                        text(if p.generating { "Generating…" } else { "Generate 3D" })
+                            .size(13)
+                            .font(theme::sans(Weight::Medium))
+                            .color(theme::CANVAS),
+                    )
+                    .on_press_maybe((p.signed_in && !p.generating && !p.gen_prompt.trim().is_empty()).then_some(Message::GenerateStudio3D))
+                    .padding([9, 16])
+                    .style(|_, s| theme::btn_primary(s)),
+                ]
+                .spacing(10),
+            ]
+            .spacing(10),
+        )
+        .padding(16)
+        .width(Length::Fill)
+        .style(|_| theme::card(theme::SURFACE, 8.0)),
         row![
-            text_input(r"D:\NoxesTools\demo-weed-pack", asset_dir)
+            text_input(r"D:\NoxesTools\demo-weed-pack", p.asset_dir)
                 .on_input(Message::AssetDirChanged)
                 .padding([9, 12])
                 .size(13)
@@ -42,10 +90,20 @@ pub fn view<'a>(
         ]
         .spacing(10),
     ]
-    .spacing(18)
+    .spacing(16)
     .width(Length::Fill);
 
-    if cards.is_empty() {
+    if let Some(status) = p.gen_status {
+        content = content.push(widgets::inline_banner(
+            status,
+            theme::SURFACE,
+            theme::BORDER_STRONG,
+            theme::TEXT_BODY,
+            None,
+        ));
+    }
+
+    if p.cards.is_empty() {
         content = content.push(widgets::empty_state(
             Icon::Studio3D,
             "No preview assets found",
@@ -55,14 +113,14 @@ pub fn view<'a>(
         ));
     } else {
         let mut grid = column![].spacing(10).width(Length::Fill);
-        for chunk in cards.chunks(2) {
+        for chunk in p.cards.chunks(2) {
             let mut r = row![].spacing(10).width(Length::Fill);
             for (offset, card) in chunk.iter().enumerate() {
-                let idx = cards
+                let idx = p.cards
                     .iter()
                     .position(|c| c.name == card.name)
                     .unwrap_or(offset);
-                let is_sel = selected == Some(idx);
+                let is_sel = p.selected == Some(idx);
 
                 let thumb: Element<'a, Message> = if let Some(icon) = &card.icon_path {
                     container(
@@ -128,7 +186,7 @@ pub fn view<'a>(
     row![
         main_scroll,
         widgets::hairline_v(),
-        asset_inspector(cards, selected, selected_server_name, install_status),
+        asset_inspector(p.cards, p.selected, p.selected_server_name, p.install_status),
     ]
     .width(Length::Fill)
     .height(Length::Fill)
@@ -204,14 +262,17 @@ fn asset_inspector<'a>(
             .push(widgets::hairline_h())
             .push(
                 button(
-                    text(
-                        selected_server_name
-                            .map(|s| format!("Install to {s}/resources"))
-                            .unwrap_or_else(|| "Select a FiveM server first".to_string()),
+                    container(
+                        text(
+                            selected_server_name
+                                .map(|s| format!("Install to {s}/resources"))
+                                .unwrap_or_else(|| "Select a FiveM server first".to_string()),
+                        )
+                        .size(12)
+                        .font(theme::sans(Weight::Medium))
+                        .color(theme::CANVAS),
                     )
-                    .size(12)
-                    .font(theme::sans(Weight::Medium))
-                    .color(theme::CANVAS),
+                    .center_x(Length::Fill),
                 )
                 .on_press_maybe(selected_server_name.map(|_| Message::InstallAssetToServer))
                 .padding([9, 12])

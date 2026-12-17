@@ -1,4 +1,6 @@
 import { prisma } from '@fivem-ai/db';
+import * as os from 'os';
+import * as path from 'path';
 import type { AgentGateway } from '../ws/agentGateway';
 import { streamChat, chatModel, type ChatContext } from '../claude/session';
 import { estimateCostUsd } from '../claude/pricing';
@@ -190,8 +192,9 @@ export async function handleChatMessage(
   threadId: string,
   userId: string,
   userMessage: string,
-  onStream: (chunk: { type: string; content: string; skillUsed?: string }) => void,
-  selectedSkills?: string[]
+  onStream: (chunk: { type: string; content: string; skillUsed?: string; name?: string }) => void,
+  selectedSkills?: string[],
+  modelOverride?: string,
 ): Promise<void> {
   const server = await prisma.server.findUnique({
     where: { id: serverId },
@@ -230,6 +233,7 @@ export async function handleChatMessage(
     previousMessages,
     selectedSkills,
     isAgentConnected,
+    model: modelOverride?.trim() || undefined,
   };
 
   try {
@@ -263,6 +267,7 @@ export async function handleChatMessage(
           onStream({ type: 'text', content: chunk.content, skillUsed: chunk.skillUsed });
         } else if (chunk.type === 'tool_use') {
           hasToolCalls = true;
+          onStream({ type: 'tool_use', content: '', name: chunk.toolName });
           const isCloudTool = CLOUD_TOOLS.has(chunk.toolName ?? '');
           if (!isCloudTool && !isAgentConnected) {
             onStream({ type: 'error', content: `Agent is not connected for server ${serverId}. Pair your server first to enable file operations.` });
@@ -438,7 +443,7 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
         typeof args?.preset === 'string' && validPresets.includes(args.preset as Sand3dPreset)
           ? (args.preset as Sand3dPreset)
           : undefined;
-      return runSand3dJob({
+      const sandReq = {
         assetName: String(args?.assetName ?? preset ?? 'noxes_sand3d_asset'),
         preset,
         code: typeof args?.code === 'string' ? args.code : undefined,
@@ -447,12 +452,46 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
             ? Math.round(args.texturePx)
             : 512,
         renderIcon: args?.renderIcon !== false,
-      });
+      };
+      const localRes = await runSand3dJob(sandReq);
+      if (localRes.skipped && gateway.isConnected(serverId)) {
+        try {
+          const remoteRes = await gateway.sendCommand(serverId, '3d.sand3d', sandReq, 120000);
+          if (remoteRes && typeof remoteRes === 'object') return remoteRes;
+        } catch {
+          // Fall through to free cloud HF Space fallback below
+        }
+      }
+      if (localRes.skipped) {
+        const aiFallback = await resolveAi3dMesh({
+          assetName: sandReq.assetName,
+          prompt: `${sandReq.preset || sandReq.assetName} game-ready FiveM 3D prop`,
+          preferredBackend: 'hf_free_spaces',
+          outputDir: path.join(os.tmpdir(), 'noxes-ai-3d', sandReq.assetName.replace(/[^a-zA-Z0-9_-]/g, '_') || 'asset'),
+        });
+        if (aiFallback.glbPath) {
+          return {
+            passed: true,
+            skipped: false,
+            assetName: sandReq.assetName,
+            preset: sandReq.preset ?? null,
+            glbPath: aiFallback.glbPath,
+            iconPath: null,
+            budget: null,
+            summary: aiFallback.note,
+          };
+        }
+      }
+      return localRes;
     }
     case 'generate_ai_3d_from_prompt': {
       const assetName = String(args?.assetName ?? 'noxes_ai_prop');
       const prompt = String(args?.prompt ?? 'tactical prop');
       const refUrl = typeof args?.referenceImageUrl === 'string' ? args.referenceImageUrl : undefined;
+      const safeAsset = assetName.replace(/[^a-zA-Z0-9_-]/g, '_') || 'noxes_ai_prop';
+      const outDir = process.platform === 'win32'
+        ? path.join('D:\\NoxesTools\\demo-sand3d\\ai_3d', safeAsset)
+        : path.join(os.tmpdir(), 'noxes-ai-3d', safeAsset);
       return resolveAi3dMesh({
         assetName,
         prompt,
@@ -463,7 +502,7 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
             : process.env.NOXES_HUNYUAN3D_URL?.trim()
               ? 'hunyuan3d_cloud_gpu'
               : 'hf_free_spaces',
-        outputDir: `D:\\NoxesTools\\demo-sand3d\\ai_3d\\${assetName.replace(/[^a-zA-Z0-9_-]/g, '_')}`,
+        outputDir: outDir,
       });
     }
     case 'scenario_blender_status': {
@@ -611,7 +650,13 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
         };
       }
 
-      const currentFile = await gateway.sendCommand(serverId, 'fs.read', { path: safe, maxBytes: 102400 }, 30000);
+      let currentFile: { content?: string } | null = null;
+      try {
+        currentFile = await gateway.sendCommand(serverId, 'fs.read', { path: safe, maxBytes: 102400 }, 30000);
+      } catch {
+        // Creating a new file — diff against empty content.
+        currentFile = null;
+      }
       const change = await prisma.change.create({
         data: {
           serverId,
@@ -653,8 +698,8 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
 
 function generateDiff(oldContent: string, newContent: string): string {
   const lines = ['```diff', '--- Current', '+++ Proposed', ''];
-  const oldLines = oldContent.split('\n');
-  const newLines = newContent.split('\n');
+  const oldLines = oldContent.replace(/\r\n/g, '\n').split('\n');
+  const newLines = newContent.replace(/\r\n/g, '\n').split('\n');
   const maxLines = Math.max(oldLines.length, newLines.length);
   for (let i = 0; i < maxLines; i++) {
     const oldLine = oldLines[i];

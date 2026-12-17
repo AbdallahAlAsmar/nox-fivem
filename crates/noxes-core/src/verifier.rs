@@ -1082,9 +1082,18 @@ fn run_optional_luac(root: &Path, lua_files: &[PathBuf], diags: &mut Vec<Diagnos
 
     let mut errors = 0usize;
     for file in lua_files {
-        // CfxLua backtick hashes (`prop_foo`) are not valid vanilla Lua 5.4; skip luac only for those lines.
+        // CfxLua extensions (`prop_foo`, +=/-=/?. , vec3/vector3) are valid in FiveM
+        // but rejected by vanilla luac 5.4; skip vanilla luac for those files.
         if let Ok(content) = fs::read_to_string(file) {
-            if content.contains('`') || content.contains("vec3(") || content.contains("vector3(") {
+            if content.contains('`')
+                || content.contains("vec3(")
+                || content.contains("vector3(")
+                || content.contains("+=")
+                || content.contains("-=")
+                || content.contains("*=")
+                || content.contains("/=")
+                || content.contains("?.")
+            {
                 continue;
             }
         }
@@ -1113,6 +1122,192 @@ fn run_optional_luac(root: &Path, lua_files: &[PathBuf], diags: &mut Vec<Diagnos
     }
 }
 
+fn ensure_cfxlua_selene_config() -> Option<PathBuf> {
+    let dir = std::env::temp_dir().join("noxes-selene-std");
+    fs::create_dir_all(&dir).ok()?;
+    let yml_path = dir.join("cfxlua.yml");
+    let toml_path = dir.join("selene.toml");
+
+    const CFXLUA_YML: &str = r#"---
+base: lua54
+name: cfxlua
+globals:
+  fx_version:
+    any: true
+  game:
+    any: true
+  games:
+    any: true
+  name:
+    any: true
+  author:
+    any: true
+  description:
+    any: true
+  version:
+    any: true
+  repository:
+    any: true
+  lua54:
+    any: true
+  use_experimental_fxv2_oal:
+    any: true
+  client_script:
+    any: true
+  client_scripts:
+    any: true
+  server_script:
+    any: true
+  server_scripts:
+    any: true
+  shared_script:
+    any: true
+  shared_scripts:
+    any: true
+  files:
+    any: true
+  ui_page:
+    any: true
+  loadscreen:
+    any: true
+  dependencies:
+    any: true
+  dependency:
+    any: true
+  provides:
+    any: true
+  data_file:
+    any: true
+  server_only:
+    any: true
+  exports:
+    any: true
+  lib:
+    any: true
+  cache:
+    any: true
+  MySQL:
+    any: true
+  oxmysql:
+    any: true
+  QBCore:
+    any: true
+  ESX:
+    any: true
+  Config:
+    any: true
+  LocalPlayer:
+    any: true
+  GlobalState:
+    any: true
+  Entity:
+    any: true
+  State:
+    any: true
+  Citizen:
+    any: true
+  CreateThread:
+    any: true
+  Wait:
+    any: true
+  SetTimeout:
+    any: true
+  RegisterNetEvent:
+    any: true
+  RegisterServerEvent:
+    any: true
+  AddEventHandler:
+    any: true
+  RemoveEventHandler:
+    any: true
+  TriggerEvent:
+    any: true
+  TriggerServerEvent:
+    any: true
+  TriggerClientEvent:
+    any: true
+  TriggerLatentClientEvent:
+    any: true
+  TriggerLatentServerEvent:
+    any: true
+  RegisterCommand:
+    any: true
+  RegisterKeyMapping:
+    any: true
+  RegisterNUICallback:
+    any: true
+  SendNUIMessage:
+    any: true
+  SetNuiFocus:
+    any: true
+  SetNuiFocusKeepInput:
+    any: true
+  GetCurrentResourceName:
+    any: true
+  GetInvokingResource:
+    any: true
+  GetResourceState:
+    any: true
+  IsDuplicityVersion:
+    any: true
+  PlayerPedId:
+    any: true
+  PlayerId:
+    any: true
+  GetPlayerServerId:
+    any: true
+  GetPlayerFromServerId:
+    any: true
+  GetPlayers:
+    any: true
+  joaat:
+    any: true
+  vec2:
+    any: true
+  vec3:
+    any: true
+  vec4:
+    any: true
+  vector2:
+    any: true
+  vector3:
+    any: true
+  vector4:
+    any: true
+  json:
+    any: true
+  promise:
+    any: true
+  await:
+    any: true
+  quat:
+    any: true
+  mat2:
+    any: true
+  mat3:
+    any: true
+  mat4:
+    any: true
+"#;
+    const SELENE_TOML: &str = "std = \"cfxlua\"\n";
+    let _ = fs::write(&yml_path, CFXLUA_YML);
+    let _ = fs::write(&toml_path, SELENE_TOML);
+    Some(toml_path)
+}
+
+fn file_uses_cfxlua_syntax(root: &Path, rel_file: &str) -> bool {
+    let p = root.join(rel_file);
+    let Ok(content) = fs::read_to_string(p) else {
+        return false;
+    };
+    content.contains("+=")
+        || content.contains("-=")
+        || content.contains("*=")
+        || content.contains("/=")
+        || content.contains("?.")
+        || content.contains('`')
+}
+
 fn run_optional_selene(root: &Path, diags: &mut Vec<Diagnostic>) -> CheckResult {
     let started = Instant::now();
     let Some(selene) = find_executable(&["selene"]) else {
@@ -1124,10 +1319,14 @@ fn run_optional_selene(root: &Path, diags: &mut Vec<Diagnostic>) -> CheckResult 
             summary: "selene not installed locally (runs in Noxes Cloud)".into(),
         };
     };
-    let out = Command::new(selene)
-        .args(["--display-style", "quiet", "."])
-        .current_dir(root)
-        .output();
+    let mut cmd = Command::new(selene);
+    cmd.arg("--display-style").arg("quiet");
+    if !root.join("selene.toml").is_file() {
+        if let Some(cfg) = ensure_cfxlua_selene_config() {
+            cmd.arg("--config").arg(cfg);
+        }
+    }
+    let out = cmd.arg(".").current_dir(root).output();
     match out {
         Ok(res) if res.status.success() => CheckResult {
             name: "selene".into(),
@@ -1138,26 +1337,53 @@ fn run_optional_selene(root: &Path, diags: &mut Vec<Diagnostic>) -> CheckResult 
         },
         Ok(res) => {
             let text = String::from_utf8_lossy(&res.stdout);
-            for line in text.lines().take(50) {
-                if !line.trim().is_empty() {
-                    diags.push(Diagnostic {
-                        tool: "selene".into(),
-                        file: ".".into(),
-                        line: None,
-                        column: None,
-                        rule: "selene.lint".into(),
-                        severity: Severity::Warning,
-                        message: line.trim().to_string(),
-                        suggested_fix: None,
-                    });
+            let mut kept = 0usize;
+            for raw in text.lines() {
+                let trimmed = raw.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let mut rel_file = ".".to_string();
+                let mut line_num: Option<usize> = None;
+                let mut msg = trimmed.to_string();
+                if let Some((path_part, rest)) = trimmed.split_once(':') {
+                    rel_file = path_part.replace('\\', "/");
+                    if let Some((ln, rest2)) = rest.split_once(':') {
+                        line_num = ln.trim().parse::<usize>().ok();
+                        if let Some((_col, detail)) = rest2.split_once(':') {
+                            msg = detail.trim().to_string();
+                        }
+                    }
+                }
+                // Selene cannot parse CfxLua compound operators (+=, -=, ?., backtick hashes).
+                if msg.contains("error[parse_error]") && file_uses_cfxlua_syntax(root, &rel_file) {
+                    continue;
+                }
+                diags.push(Diagnostic {
+                    tool: "selene".into(),
+                    file: rel_file,
+                    line: line_num,
+                    column: None,
+                    rule: "selene.lint".into(),
+                    severity: Severity::Warning,
+                    message: msg,
+                    suggested_fix: None,
+                });
+                kept += 1;
+                if kept >= 25 {
+                    break;
                 }
             }
             CheckResult {
                 name: "selene".into(),
-                passed: false,
+                passed: kept == 0,
                 skipped: false,
                 duration_ms: started.elapsed().as_millis() as u64,
-                summary: "Selene reported warnings/errors".into(),
+                summary: if kept == 0 {
+                    "Selene passed (CfxLua extensions allowed)".into()
+                } else {
+                    format!("Selene reported {kept} warning(s)")
+                },
             }
         }
         Err(err) => CheckResult {

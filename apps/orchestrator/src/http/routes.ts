@@ -15,6 +15,12 @@ import { parseDiffToPatch } from './parseDiff';
 import type { AgentGateway } from '../ws/agentGateway';
 import { cache } from '../cache/cache';
 import { handleChatMessage, ChatCapError, startOfMonth } from '../chat/chatService';
+import { chatModel } from '../claude/session';
+import { resolveAi3dMesh, generateReferenceImageFor3d } from '../assets/ai3dProviders';
+import { runSand3dJob, type Sand3dPreset } from '../assets/sand3dService';
+import * as fsPromises from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
 import { registerResourceRoutes } from './resourceRoutes';
 import { registerPromptRoutes } from './promptRoutes';
 
@@ -53,6 +59,29 @@ export async function registerRoutes(fastify: FastifyInstance) {
     if (!user.appId) {
       return reply.status(401).send({ error: 'Authenticated user record required' });
     }
+    const body = (request.body && typeof request.body === 'object' ? request.body : {}) as { email?: unknown };
+    const hintedEmail = typeof body.email === 'string' && body.email.includes('@') ? body.email.trim() : null;
+    let resolvedEmail = user.email || hintedEmail || null;
+    if (!resolvedEmail && process.env.CLERK_SECRET_KEY && user.userId.startsWith('user_')) {
+      try {
+        const cr = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(user.userId)}`, {
+          headers: { Authorization: `Bearer ${process.env.CLERK_SECRET_KEY}` },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (cr.ok) {
+          const cu = (await cr.json()) as { email_addresses?: Array<{ email_address?: string }> };
+          resolvedEmail = cu.email_addresses?.[0]?.email_address || null;
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+    if (resolvedEmail && !user.email) {
+      await prisma.appUser.update({
+        where: { id: user.appId },
+        data: { email: resolvedEmail },
+      }).catch(() => {});
+    }
     const rawToken = `nox_live_${crypto.randomBytes(32).toString('hex')}`;
     const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
     await prisma.apiKey.create({
@@ -63,7 +92,170 @@ export async function registerRoutes(fastify: FastifyInstance) {
         prefix: rawToken.slice(0, 16),
       },
     });
-    return { token: rawToken };
+    return { token: rawToken, email: resolvedEmail };
+  });
+
+  // Return authenticated desktop user details (used to hydrate account email & org).
+  fastify.get('/api/me', async (request) => {
+    const user = requireAuth(request);
+    let email = user.email || null;
+    if (!email && process.env.CLERK_SECRET_KEY && user.userId.startsWith('user_')) {
+      try {
+        const cr = await fetch(`https://api.clerk.com/v1/users/${encodeURIComponent(user.userId)}`, {
+          headers: { Authorization: `Bearer ${process.env.CLERK_SECRET_KEY}` },
+          signal: AbortSignal.timeout(5000),
+        });
+        if (cr.ok) {
+          const cu = (await cr.json()) as { email_addresses?: Array<{ email_address?: string }> };
+          email = cu.email_addresses?.[0]?.email_address || null;
+          if (email && user.appId) {
+            await prisma.appUser.update({ where: { id: user.appId }, data: { email } }).catch(() => {});
+          }
+        }
+      } catch {
+        // non-fatal
+      }
+    }
+    return {
+      userId: user.userId,
+      orgId: user.orgId,
+      email,
+      role: user.role,
+    };
+  });
+
+  // Curated AI model choices exposed to the desktop workbench.
+  fastify.get('/api/models', async (request) => {
+    requireAuth(request);
+    const defaultModel = chatModel();
+    const models = [
+      { id: 'auto/best-coding', label: 'Auto · Best Coding', tier: 'coding' },
+      { id: 'auto/best-reasoning', label: 'Auto · Best Reasoning', tier: 'reasoning' },
+      { id: 'auto/best-fast', label: 'Auto · Fast', tier: 'fast' },
+      { id: 'agy/claude-sonnet-4-6', label: 'Claude Sonnet 4.6', tier: 'anthropic' },
+      { id: 'agy/claude-opus-4-6-thinking', label: 'Claude Opus 4.6 Thinking', tier: 'anthropic' },
+      { id: 'agy/gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen High', tier: 'google' },
+      { id: 'cxa/gpt-5.6-terra-high', label: 'GPT 5.6 Terra High', tier: 'openai' },
+      { id: 'openrouter/z-ai/glm-5.3:free', label: 'GLM 5.3 (Free)', tier: 'free' },
+    ];
+    if (!models.some((m) => m.id === defaultModel)) {
+      models.unshift({ id: defaultModel, label: defaultModel, tier: 'custom' });
+    }
+    return { defaultModel, models };
+  });
+
+  // Cloud 3D model generator for Desktop 3D Studio (uses free HF ZeroGPU / sand3d when present).
+  fastify.post('/api/studio/generate', async (request, reply) => {
+    const user = requireAuth(request, reply);
+    const body = z.object({
+      assetName: z.string().min(1).max(64).default('noxes_custom_prop'),
+      prompt: z.string().min(3).max(800),
+      preset: z.string().optional(),
+      referenceImageUrl: z.string().url().optional(),
+    }).parse(request.body);
+
+    const safeName = body.assetName.replace(/[^a-zA-Z0-9_-]/g, '_') || 'noxes_custom_prop';
+    const inferPreset = (p: string): Sand3dPreset => {
+      const l = p.toLowerCase();
+      if (l.includes('smg') || l.includes('rifle') || l.includes('gun') || l.includes('weapon') || l.includes('mp5')) return 'tactical_smg';
+      if (l.includes('water') || l.includes('can')) return 'watering_can_pro';
+      if (l.includes('seed')) return 'seed_pack';
+      if (l.includes('fert') || l.includes('soil') || l.includes('bag')) return 'fertilizer_bag';
+      if (l.includes('rack') || l.includes('shelf')) return 'grow_rack';
+      if (l.includes('weed') || l.includes('plant') || l.includes('cannabis')) return 'weed_plant_mature';
+      return 'weapon_crate';
+    };
+    const outDir = await fsPromises.mkdtemp(path.join(os.tmpdir(), 'noxes-studio-3d-'));
+    try {
+      let glbPath: string | null = null;
+      let iconPath: string | null = null;
+      let glbBase64: string | null = null;
+      let iconBase64: string | null = null;
+      let backend = 'hf_free_spaces';
+      let note = '';
+
+      if (body.preset) {
+        const sand = await runSand3dJob({
+          assetName: safeName,
+          preset: body.preset as Sand3dPreset,
+          outputDir: outDir,
+          renderIcon: true,
+        });
+        if (!sand.skipped && sand.passed && sand.glbPath) {
+          glbPath = sand.glbPath;
+          iconPath = sand.iconPath;
+          backend = 'procedural_blender';
+          note = sand.summary;
+        }
+      }
+
+      if (!glbPath && !process.env.NOXES_TRELLIS_URL?.trim() && !process.env.NOXES_HUNYUAN3D_URL?.trim()) {
+        const gateway = (fastify as any).agentGateway as AgentGateway | undefined;
+        const servers = await prisma.server.findMany({ where: { orgId: user.orgId }, select: { id: true } });
+        const connectedServer = servers.find((s) => gateway?.isConnected(s.id));
+        if (gateway && connectedServer) {
+          const chosenPreset = (body.preset as Sand3dPreset | undefined) ?? inferPreset(body.prompt);
+          try {
+            const wsRes = await gateway.sendCommand(
+              connectedServer.id,
+              '3d.sand3d',
+              { assetName: safeName, preset: chosenPreset, texturePx: 512, renderIcon: true },
+              120000,
+            );
+            if (wsRes?.glbBase64) {
+              glbBase64 = String(wsRes.glbBase64);
+              iconBase64 = wsRes.iconBase64 ? String(wsRes.iconBase64) : null;
+              backend = 'sand3d_blender';
+              note = `Built PBR 3D asset '${safeName}' via sand3d preset '${chosenPreset}'.`;
+            }
+          } catch {
+            // Fall through to free HF / reference image fallback below
+          }
+        }
+      }
+
+      if (!glbPath && !glbBase64) {
+        const ai = await resolveAi3dMesh({
+          assetName: safeName,
+          prompt: body.prompt,
+          referenceImageUrl: body.referenceImageUrl,
+          outputDir: outDir,
+        });
+        backend = ai.backend;
+        note = ai.note;
+        if (ai.glbPath) {
+          glbPath = ai.glbPath;
+        }
+      }
+
+      if (glbPath && !glbBase64) {
+        glbBase64 = (await fsPromises.readFile(glbPath)).toString('base64');
+      }
+      if (!iconPath && !iconBase64) {
+        const files = await fsPromises.readdir(outDir).catch(() => []);
+        const refImg = files.find((f) => f.endsWith('_ref.png') || f.endsWith('_ref.jpg') || f.endsWith('_ref.webp'));
+        if (refImg) {
+          iconPath = path.join(outDir, refImg);
+        } else {
+          const ref = await generateReferenceImageFor3d({ prompt: body.prompt, assetName: safeName, outputDir: outDir });
+          iconPath = ref.localPath;
+        }
+      }
+      if (iconPath && !iconBase64) {
+        iconBase64 = (await fsPromises.readFile(iconPath)).toString('base64');
+      }
+
+      return {
+        ok: Boolean(glbBase64),
+        assetName: safeName,
+        backend,
+        note: note || (glbBase64 ? `Generated ${safeName}.glb via ${backend}` : '3D mesh worker unavailable; reference icon generated.'),
+        glbBase64,
+        iconBase64,
+      };
+    } finally {
+      await fsPromises.rm(outDir, { recursive: true, force: true }).catch(() => {});
+    }
   });
 
   // Zod .parse() throws ZodError on bad input; without this handler Fastify
@@ -525,6 +717,7 @@ export async function registerRoutes(fastify: FastifyInstance) {
       // Skill chips from the dashboard — forwarded into the chat context so
       // the model sees which skills the user enabled for this message.
       selectedSkills: z.array(z.string()).optional(),
+      model: z.string().max(120).optional(),
     }).parse(request.body);
     // Client-sent userId values are ignored — identity comes from the token.
     void body.userId;
@@ -564,6 +757,7 @@ export async function registerRoutes(fastify: FastifyInstance) {
           if (chunk.type === 'error') lastError = chunk.content;
         },
         body.selectedSkills,
+        body.model,
       );
     } catch (error) {
       // Org cost caps are enforced before the first LLM call and re-checked
@@ -1166,8 +1360,8 @@ export async function registerRoutes(fastify: FastifyInstance) {
     const change = await assertChangeAccess(request, reply, params.changeId);
     if (!change) return;
 
-    if (change.status !== 'pending') {
-      return reply.status(400).send({ error: 'Only pending changes can be cancelled' });
+    if (change.status !== 'pending' && change.status !== 'failed') {
+      return reply.status(400).send({ error: 'Only pending or failed changes can be cancelled' });
     }
 
     await prisma.change.update({

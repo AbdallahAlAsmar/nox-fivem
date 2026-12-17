@@ -19,6 +19,7 @@ use iced::widget::{button, column, container, row, text, Space};
 use iced::{
     application, Alignment, Element, Length, Size, Subscription, Task, Theme,
 };
+use iced::widget::scrollable;
 use std::path::{Path, PathBuf};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
@@ -33,8 +34,8 @@ fn main() -> iced::Result {
         .title("NOXES for FiveM")
         .theme(|_: &App| Theme::Dark)
         .window(iced::window::Settings {
-            size: Size::new(1440.0, 900.0),
-            min_size: Some(Size::new(1080.0, 680.0)),
+            size: Size::new(1340.0, 780.0),
+            min_size: Some(Size::new(1024.0, 620.0)),
             position: iced::window::Position::Centered,
             resizable: true,
             icon: win_icon,
@@ -134,20 +135,34 @@ pub enum Message {
     ChatQuickPrompt(String),
     ChatSend,
     NewChatThread,
+    CycleChatModel,
     ChatReplyFinished(Result<(String, String, String, Vec<String>), noxes_core::ApiError>),
+    ThreadMessagesLoaded(Result<Vec<noxes_core::ChatMessageDto>, noxes_core::ApiError>),
+    ModelsLoaded(Result<noxes_core::ModelsResponse, noxes_core::ApiError>),
+    MeLoaded(Result<noxes_core::MeResponse, noxes_core::ApiError>),
     // Verify / Git / Console / Assets
     RunVerifyServer,
     VerifyPrepared(Vec<PathBuf>),
     VerifyStepDone(Option<noxes_core::VerificationReport>),
     RefreshGit,
+    InitGitRepo,
     ToggleAdvancedSettings,
     CreateCheckpoint,
+    ToggleChangeDiff(String),
+    ApplyCloudChange(String),
+    CancelCloudChange(String),
+    RollbackCloudChange(String),
+    CloudChangeActionDone(String, Result<noxes_core::ChangeActionResponse, noxes_core::ApiError>),
     ConsoleLogPathChanged(String),
     TailConsole,
     AssetDirChanged(String),
     RefreshAssets,
     SelectAsset(usize),
     InstallAssetToServer,
+    StudioNameChanged(String),
+    StudioPromptChanged(String),
+    GenerateStudio3D,
+    Studio3DFinished(Result<noxes_core::StudioGenerateResponse, noxes_core::ApiError>),
     // Cloud Sync & Account
     StartBrowserSignIn,
     OAuthFinished(Result<String, String>),
@@ -158,8 +173,9 @@ pub enum Message {
     OpenWebBilling,
     SyncCloudServers,
     CloudServersLoaded(Result<Vec<noxes_core::RemoteServer>, noxes_core::ApiError>),
-    CloudLoginSynced(String, Result<Vec<noxes_core::RemoteServer>, noxes_core::ApiError>),
+    CloudLoginSynced(String, Option<String>, Result<Vec<noxes_core::RemoteServer>, noxes_core::ApiError>),
     CloudChangesLoaded(Result<Vec<noxes_core::RemoteChange>, noxes_core::ApiError>),
+    ServerScanSynced(Result<noxes_core::ScanServerResponse, noxes_core::ApiError>),
     RefreshPlayers,
     CloudPlayersLoaded(Result<Vec<noxes_core::RemotePlayer>, noxes_core::ApiError>),
     // Settings / WS Agent
@@ -215,6 +231,8 @@ struct App {
     chat_draft: String,
     chat_sending: bool,
     chat_messages: Vec<ChatEntry>,
+    chat_models: Vec<noxes_core::ModelOption>,
+    active_model: String,
     // Tools
     verify_reports: Vec<noxes_core::VerificationReport>,
     verifying: bool,
@@ -223,24 +241,56 @@ struct App {
     verify_current: Option<String>,
     advanced_settings_open: bool,
     git_summary: String,
+    git_is_repo: bool,
     git_commits: Vec<String>,
+    expanded_change: Option<String>,
+    busy_change: Option<String>,
+    change_action_status: Option<String>,
+    cloud_scan_synced: bool,
     console_log_path: String,
     console_lines: Vec<noxes_core::ConsoleLogEntry>,
     asset_dir_input: String,
     asset_cards: Vec<AssetPreviewCard>,
     selected_asset: Option<usize>,
     install_asset_status: Option<String>,
+    studio_gen_name: String,
+    studio_gen_prompt: String,
+    studio_generating: bool,
+    studio_gen_status: Option<String>,
     titlebar_applied: bool,
 }
 
 impl App {
     fn new() -> (Self, Task<Message>) {
-        let (servers, load_error) = match storage::load_servers() {
+        let (mut servers, load_error) = match storage::load_servers() {
             Ok(s) => (s, None),
             Err(e) => (Vec::new(), Some(e)),
         };
+        // Re-scan stale servers whose resource list only cached bracketed [category] dirs.
+        let cancel_init = AtomicBool::new(false);
+        let mut updated_srv = false;
+        for srv in &mut servers {
+            if srv.resources.iter().any(|r| r.starts_with('[') && r.ends_with(']')) {
+                if let Ok(fresh) = storage::inspect_server(Path::new(&srv.path), &cancel_init) {
+                    srv.resources = fresh.resources;
+                    srv.framework = fresh.framework;
+                    srv.has_server_cfg = fresh.has_server_cfg;
+                    updated_srv = true;
+                }
+            }
+        }
+        if updated_srv {
+            let _ = storage::save_servers(&servers);
+        }
+
         let selected = (!servers.is_empty()).then_some(0);
-        let cfg = noxes_core::load_config(&noxes_core::config::default_config_path());
+        let mut cfg = noxes_core::load_config(&noxes_core::config::default_config_path());
+        if let Some(srv) = selected.and_then(|i| servers.get(i)) {
+            if cfg.server_directory != srv.path {
+                cfg.server_directory = srv.path.clone();
+                let _ = noxes_core::save_config(&noxes_core::config::default_config_path(), &cfg);
+            }
+        }
         let server_id_input = cfg
             .server_id
             .clone()
@@ -248,78 +298,131 @@ impl App {
             .unwrap_or_default();
         let device_id_input = cfg.agent_device_id.clone();
         let session_token_input = cfg.session_token.clone().unwrap_or_default();
+        let active_model = cfg
+            .chat_model
+            .clone()
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| "auto/best-coding".to_string());
+        let console_log_path = selected
+            .and_then(|i| servers.get(i))
+            .and_then(|s| storage::find_default_console_log(Path::new(&s.path)))
+            .unwrap_or_default();
         let default_assets_dir = r"D:\NoxesTools\demo-weed-pack".to_string();
         let asset_cards = storage::scan_asset_previews(Path::new(&default_assets_dir));
         let selected_asset = (!asset_cards.is_empty()).then_some(0);
 
-        let initial_task = if let Some(tok) = cfg.auth_token.clone().filter(|t| !t.trim().is_empty()) {
+        let mut startup_tasks = vec![Task::done(Message::InitTheme)];
+        if let Some(tok) = cfg.auth_token.clone().filter(|t| !t.trim().is_empty()) {
             let api_base = cfg.orchestrator_url.clone();
-            Task::batch([
-                Task::done(Message::InitTheme),
-                Task::perform(
-                    async move { noxes_core::list_servers(&api_base, &tok).await },
-                    Message::CloudServersLoaded,
-                ),
-            ])
-        } else {
-            Task::done(Message::InitTheme)
-        };
+            let t_srv = tok.clone();
+            let b_srv = api_base.clone();
+            startup_tasks.push(Task::perform(
+                async move { noxes_core::list_servers(&b_srv, &t_srv).await },
+                Message::CloudServersLoaded,
+            ));
+            let t_mod = tok.clone();
+            let b_mod = api_base.clone();
+            startup_tasks.push(Task::perform(
+                async move { noxes_core::list_models(&b_mod, &t_mod).await },
+                Message::ModelsLoaded,
+            ));
+            if cfg.auth_email.as_deref().is_none_or(|e| e.trim().is_empty()) {
+                let t_me = tok.clone();
+                let b_me = api_base.clone();
+                startup_tasks.push(Task::perform(
+                    async move { noxes_core::get_me(&b_me, &t_me).await },
+                    Message::MeLoaded,
+                ));
+            }
+            if let Some(thr_id) = cfg.active_thread_id.clone() {
+                let t_msg = tok.clone();
+                let b_msg = api_base.clone();
+                startup_tasks.push(Task::perform(
+                    async move { noxes_core::get_thread_messages(&b_msg, &t_msg, &thr_id).await },
+                    Message::ThreadMessagesLoaded,
+                ));
+            }
+            if let Some(srv_id) = cfg.cloud_server_id.clone() {
+                let t_chg = tok.clone();
+                let b_chg = api_base.clone();
+                startup_tasks.push(Task::perform(
+                    async move { noxes_core::list_changes(&b_chg, &t_chg, &srv_id).await },
+                    Message::CloudChangesLoaded,
+                ));
+            }
+        }
+        let initial_task = Task::batch(startup_tasks);
 
-        (
-            Self {
-                page: Page::Chat,
-                servers,
-                selected,
-                adding: false,
-                scanning: false,
-                scan_id: 0,
-                scan_cancel: None,
-                draft_name: String::new(),
-                pending: None,
-                error: None,
-                load_error,
-                confirm_remove: false,
-                removed: None,
-                resource_query: String::new(),
-                motion: storage::system_animations_enabled(),
-                phase: 0,
-                capabilities: noxes_core::detect_capabilities(),
-                cfg,
-                expected_oauth_state: None,
-                oauth_signing_in: false,
-                oauth_status: None,
-                manual_token_open: false,
-                manual_token_draft: String::new(),
-                cloud_servers: Vec::new(),
-                cloud_changes: Vec::new(),
-                cloud_players: Vec::new(),
-                agent_handle: None,
-                agent_connecting: false,
-                agent_status_label: "Agent offline".to_string(),
-                server_id_input,
-                device_id_input,
-                session_token_input,
-                chat_draft: String::new(),
-                chat_sending: false,
-                chat_messages: Vec::new(),
-                verify_reports: Vec::new(),
-                verifying: false,
-                verify_queue: Vec::new(),
-                verify_total: 0,
-                verify_current: None,
-                advanced_settings_open: false,
-                git_summary: "Click Refresh to inspect local git status.".to_string(),
-                git_commits: Vec::new(),
-                console_log_path: String::new(),
-                console_lines: Vec::new(),
-                asset_dir_input: default_assets_dir,
-                asset_cards,
-                selected_asset,
-                install_asset_status: None,
-                titlebar_applied: false,
-            },
-            initial_task,
-        )
+        let mut app = Self {
+            page: Page::Chat,
+            servers,
+            selected,
+            adding: false,
+            scanning: false,
+            scan_id: 0,
+            scan_cancel: None,
+            draft_name: String::new(),
+            pending: None,
+            error: None,
+            load_error,
+            confirm_remove: false,
+            removed: None,
+            resource_query: String::new(),
+            motion: storage::system_animations_enabled(),
+            phase: 0,
+            capabilities: noxes_core::detect_capabilities(),
+            cfg,
+            expected_oauth_state: None,
+            oauth_signing_in: false,
+            oauth_status: None,
+            manual_token_open: false,
+            manual_token_draft: String::new(),
+            cloud_servers: Vec::new(),
+            cloud_changes: Vec::new(),
+            cloud_players: Vec::new(),
+            agent_handle: None,
+            agent_connecting: false,
+            agent_status_label: "Agent offline".to_string(),
+            server_id_input,
+            device_id_input,
+            session_token_input,
+            chat_draft: String::new(),
+            chat_sending: false,
+            chat_messages: Vec::new(),
+            chat_models: vec![
+                noxes_core::ModelOption { id: "auto/best-coding".into(), label: "Auto · Best Coding".into(), tier: "coding".into() },
+                noxes_core::ModelOption { id: "agy/claude-sonnet-4-6".into(), label: "Claude Sonnet 4.6".into(), tier: "anthropic".into() },
+                noxes_core::ModelOption { id: "agy/gemini-4-hydrogen-high".into(), label: "Gemini 4 Hydrogen High".into(), tier: "google".into() },
+                noxes_core::ModelOption { id: "auto/best-fast".into(), label: "Auto · Fast".into(), tier: "fast".into() },
+            ],
+            active_model,
+            verify_reports: Vec::new(),
+            verifying: false,
+            verify_queue: Vec::new(),
+            verify_total: 0,
+            verify_current: None,
+            advanced_settings_open: false,
+            git_summary: "Inspecting local git status…".to_string(),
+            git_is_repo: false,
+            git_commits: Vec::new(),
+            expanded_change: None,
+            busy_change: None,
+            change_action_status: None,
+            cloud_scan_synced: false,
+            console_log_path,
+            console_lines: Vec::new(),
+            asset_dir_input: default_assets_dir,
+            asset_cards,
+            selected_asset,
+            install_asset_status: None,
+            studio_gen_name: "prop_noxes_custom".to_string(),
+            studio_gen_prompt: String::new(),
+            studio_generating: false,
+            studio_gen_status: None,
+            titlebar_applied: false,
+        };
+        app.refresh_git_panel();
+        (app, initial_task)
     }
 
     fn is_signed_in(&self) -> bool {
@@ -336,6 +439,8 @@ impl App {
     fn subscription(&self) -> Subscription<Message> {
         if self.motion && self.scanning {
             iced::time::every(Duration::from_millis(60)).map(|_| Message::Tick)
+        } else if self.agent_handle.is_some() || self.agent_connecting {
+            iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick)
         } else {
             Subscription::none()
         }
@@ -352,19 +457,10 @@ impl App {
             Message::Navigate(page) => {
                 self.page = page;
                 self.error = None;
-                if page == Page::Changes && self.is_signed_in() {
-                    if let (Some(tok), Some(srv_id)) = (
-                        self.cfg.auth_token.clone(),
-                        self.cfg.cloud_server_id.clone().or_else(|| {
-                            (!self.server_id_input.trim().is_empty())
-                                .then(|| self.server_id_input.trim().to_string())
-                        }),
-                    ) {
-                        let base = self.cfg.orchestrator_url.clone();
-                        return Task::perform(
-                            async move { noxes_core::list_changes(&base, &tok, &srv_id).await },
-                            Message::CloudChangesLoaded,
-                        );
+                if page == Page::Changes {
+                    self.refresh_git_panel();
+                    if self.is_signed_in() {
+                        return self.fetch_cloud_changes_task();
                     }
                 }
             }
@@ -490,6 +586,15 @@ impl App {
             Message::SelectServer(i) => {
                 if i < self.servers.len() {
                     self.selected = Some(i);
+                    let path = self.servers[i].path.clone();
+                    self.cfg.server_directory = path.clone();
+                    self.persist_cfg();
+                    if self.console_log_path.trim().is_empty() {
+                        if let Some(found) = storage::find_default_console_log(Path::new(&path)) {
+                            self.console_log_path = found;
+                        }
+                    }
+                    self.refresh_git_panel();
                 }
             }
             Message::RemoveServer => self.confirm_remove = true,
@@ -512,7 +617,24 @@ impl App {
                 self.confirm_remove = false;
             }
             Message::CancelRemove => self.confirm_remove = false,
-            Message::Tick => self.phase = (self.phase + 1) % 100,
+            Message::Tick => {
+                self.phase = (self.phase + 1) % 100;
+                if let Some(handle) = &self.agent_handle {
+                    let (st, label) = handle.status_snapshot();
+                    self.agent_status_label = label;
+                    self.agent_connecting = st == noxes_core::AgentStatus::Connecting;
+                    if st == noxes_core::AgentStatus::Connected && !self.cloud_scan_synced {
+                        self.cloud_scan_synced = true;
+                        if let (Some(tok), Some(srv_id)) = (self.cfg.auth_token.clone(), self.active_cloud_server_id()) {
+                            let base = self.cfg.orchestrator_url.clone();
+                            return Task::perform(
+                                async move { noxes_core::scan_server(&base, &tok, &srv_id).await },
+                                Message::ServerScanSynced,
+                            );
+                        }
+                    }
+                }
+            }
 
             // --- Chat (real Cloud Orchestrator + offline slash commands) ---
             Message::ChatDraftChanged(s) => self.chat_draft = s,
@@ -525,6 +647,52 @@ impl App {
                 self.cfg.active_thread_id = None;
                 self.persist_cfg();
             }
+            Message::CycleChatModel => {
+                if !self.chat_models.is_empty() {
+                    let cur = self
+                        .chat_models
+                        .iter()
+                        .position(|m| m.id == self.active_model)
+                        .unwrap_or(0);
+                    let next = (cur + 1) % self.chat_models.len();
+                    self.active_model = self.chat_models[next].id.clone();
+                    self.cfg.chat_model = Some(self.active_model.clone());
+                    self.persist_cfg();
+                }
+            }
+            Message::ModelsLoaded(Ok(resp)) => {
+                if !resp.models.is_empty() {
+                    self.chat_models = resp.models;
+                }
+                if self.cfg.chat_model.is_none() && !resp.default_model.trim().is_empty() {
+                    self.active_model = resp.default_model;
+                }
+            }
+            Message::ModelsLoaded(Err(_)) => {}
+            Message::MeLoaded(Ok(me)) => {
+                if let Some(email) = me.email.filter(|e| !e.trim().is_empty()) {
+                    self.cfg.auth_email = Some(email);
+                    self.persist_cfg();
+                }
+            }
+            Message::MeLoaded(Err(_)) => {}
+            Message::ThreadMessagesLoaded(Ok(dtos)) => {
+                if self.chat_messages.is_empty() {
+                    self.chat_messages = dtos
+                        .into_iter()
+                        .filter(|m| m.role == "user" || m.role == "assistant")
+                        .filter(|m| !m.content.trim().is_empty())
+                        .map(|m| {
+                            if m.role == "user" {
+                                ChatEntry::new(ChatRole::User, "You", m.content)
+                            } else {
+                                ChatEntry::new(ChatRole::Assistant, "NOXES Cloud", m.content)
+                            }
+                        })
+                        .collect();
+                }
+            }
+            Message::ThreadMessagesLoaded(Err(_)) => {}
             Message::ChatSend => {
                 if self.chat_sending {
                     return Task::none();
@@ -669,6 +837,7 @@ impl App {
                     .and_then(|i| self.servers.get(i))
                     .map(|s| s.path.clone());
 
+                let selected_model = self.active_model.clone();
                 self.chat_sending = true;
                 return Task::perform(
                     async move {
@@ -709,6 +878,7 @@ impl App {
                             &token,
                             &thr_id,
                             &wire_prompt,
+                            Some(&selected_model),
                         )
                         .await?;
                         Ok((srv_id, thr_id, reply.response, reply.tools_used))
@@ -726,7 +896,9 @@ impl App {
                             self.server_id_input = srv_id.clone();
                         }
                         self.persist_cfg();
-                        let had_changes = tools_used.iter().any(|t| t == "propose_file_change");
+                        let had_changes = tools_used
+                            .iter()
+                            .any(|t| t == "propose_remote_write" || t == "propose_file_change");
                         self.chat_messages.push(ChatEntry {
                             role: ChatRole::Assistant,
                             sender: "NOXES Cloud".into(),
@@ -829,19 +1001,100 @@ impl App {
             Message::ToggleAdvancedSettings => {
                 self.advanced_settings_open = !self.advanced_settings_open;
             }
-            Message::RefreshGit => self.refresh_git_panel(),
+            Message::RefreshGit => {
+                self.refresh_git_panel();
+                self.change_action_status = None;
+                if self.is_signed_in() {
+                    return self.fetch_cloud_changes_task();
+                }
+            }
+            Message::InitGitRepo => {
+                if let Some(srv) = self.selected.and_then(|i| self.servers.get(i)) {
+                    match noxes_core::init_git_repo(Path::new(&srv.path)) {
+                        Ok(cp) => {
+                            self.change_action_status = Some(format!(
+                                "Initialized Git on {} with initial commit {}",
+                                srv.name,
+                                &cp.sha[..cp.sha.len().min(10)]
+                            ));
+                            self.refresh_git_panel();
+                        }
+                        Err(e) => self.change_action_status = Some(format!("Git init failed: {e}")),
+                    }
+                }
+            }
             Message::CreateCheckpoint => {
                 if let Some(srv) = self.selected.and_then(|i| self.servers.get(i)) {
                     match noxes_core::create_checkpoint(Path::new(&srv.path), "desktop-manual", None) {
                         Ok(cp) => {
-                            self.git_summary = format!(
-                                "Checkpoint {} on {}",
+                            self.change_action_status = Some(format!(
+                                "Created checkpoint {} on {}",
                                 &cp.sha[..cp.sha.len().min(10)],
                                 cp.branch
-                            );
+                            ));
                             self.refresh_git_panel();
                         }
-                        Err(e) => self.git_summary = format!("Checkpoint failed: {e}"),
+                        Err(e) => self.change_action_status = Some(format!("Checkpoint failed: {e}")),
+                    }
+                }
+            }
+            Message::ToggleChangeDiff(id) => {
+                if self.expanded_change.as_deref() == Some(id.as_str()) {
+                    self.expanded_change = None;
+                } else {
+                    self.expanded_change = Some(id);
+                }
+            }
+            Message::ApplyCloudChange(id) => {
+                let Some(tok) = self.cfg.auth_token.clone() else {
+                    self.change_action_status = Some("Sign in under Account first.".into());
+                    return Task::none();
+                };
+                self.busy_change = Some(id.clone());
+                self.change_action_status = Some(format!("Creating git checkpoint & applying {id}…"));
+                let base = self.cfg.orchestrator_url.clone();
+                return Task::perform(
+                    async move { noxes_core::apply_change(&base, &tok, &id).await },
+                    |r| Message::CloudChangeActionDone("Apply".into(), r),
+                );
+            }
+            Message::CancelCloudChange(id) => {
+                let Some(tok) = self.cfg.auth_token.clone() else {
+                    return Task::none();
+                };
+                self.busy_change = Some(id.clone());
+                let base = self.cfg.orchestrator_url.clone();
+                return Task::perform(
+                    async move { noxes_core::cancel_change(&base, &tok, &id).await },
+                    |r| Message::CloudChangeActionDone("Reject".into(), r),
+                );
+            }
+            Message::RollbackCloudChange(id) => {
+                let Some(tok) = self.cfg.auth_token.clone() else {
+                    return Task::none();
+                };
+                self.busy_change = Some(id.clone());
+                self.change_action_status = Some(format!("Rolling back {id} to git checkpoint…"));
+                let base = self.cfg.orchestrator_url.clone();
+                return Task::perform(
+                    async move { noxes_core::rollback_change(&base, &tok, &id).await },
+                    |r| Message::CloudChangeActionDone("Rollback".into(), r),
+                );
+            }
+            Message::CloudChangeActionDone(action, res) => {
+                self.busy_change = None;
+                match res {
+                    Ok(r) => {
+                        self.change_action_status = Some(
+                            r.message
+                                .unwrap_or_else(|| format!("{action} succeeded ({})", r.status)),
+                        );
+                        self.refresh_git_panel();
+                        return self.fetch_cloud_changes_task();
+                    }
+                    Err(e) => {
+                        self.change_action_status = Some(format!("{action} failed: {}", e.message));
+                        return self.fetch_cloud_changes_task();
                     }
                 }
             }
@@ -887,6 +1140,51 @@ impl App {
                     Err(err) => {
                         self.install_asset_status = Some(err);
                     }
+                }
+            }
+            Message::StudioNameChanged(s) => self.studio_gen_name = s,
+            Message::StudioPromptChanged(s) => self.studio_gen_prompt = s,
+            Message::GenerateStudio3D => {
+                if self.studio_generating || self.studio_gen_prompt.trim().is_empty() {
+                    return Task::none();
+                }
+                let Some(tok) = self.cfg.auth_token.clone() else {
+                    self.studio_gen_status = Some("Sign in under Account first.".into());
+                    return Task::none();
+                };
+                self.studio_generating = true;
+                self.studio_gen_status = Some("Generating 3D prop via Noxes Cloud…".into());
+                let base = self.cfg.orchestrator_url.clone();
+                let name = if self.studio_gen_name.trim().is_empty() {
+                    "prop_noxes_custom".to_string()
+                } else {
+                    self.studio_gen_name.trim().to_string()
+                };
+                let prompt = self.studio_gen_prompt.trim().to_string();
+                return Task::perform(
+                    async move { noxes_core::generate_studio_3d(&base, &tok, &name, &prompt, None).await },
+                    Message::Studio3DFinished,
+                );
+            }
+            Message::Studio3DFinished(res) => {
+                self.studio_generating = false;
+                match res {
+                    Ok(gen) => {
+                        let out_dir = PathBuf::from(self.asset_dir_input.trim());
+                        match storage::save_generated_studio_asset(&out_dir, &gen) {
+                            Ok(note) => {
+                                self.studio_gen_status = Some(note);
+                                self.asset_cards = storage::scan_asset_previews(&out_dir);
+                                self.selected_asset = self
+                                    .asset_cards
+                                    .iter()
+                                    .position(|c| c.name == gen.asset_name)
+                                    .or_else(|| (!self.asset_cards.is_empty()).then_some(0));
+                            }
+                            Err(e) => self.studio_gen_status = Some(e),
+                        }
+                    }
+                    Err(e) => self.studio_gen_status = Some(e.message),
                 }
             }
 
@@ -948,13 +1246,14 @@ impl App {
                             let base = self.cfg.orchestrator_url.clone();
                             return Task::perform(
                                 async move {
-                                    let long_tok = noxes_core::exchange_desktop_token(&base, &tok)
-                                        .await
-                                        .unwrap_or(tok);
+                                    let (long_tok, email) = match noxes_core::exchange_desktop_token(&base, &tok).await {
+                                        Ok((t, e)) => (t, e),
+                                        Err(_) => (tok, None),
+                                    };
                                     let srvs = noxes_core::list_servers(&base, &long_tok).await;
-                                    (long_tok, srvs)
+                                    (long_tok, email, srvs)
                                 },
-                                |(t, r)| Message::CloudLoginSynced(t, r),
+                                |(t, e, r)| Message::CloudLoginSynced(t, e, r),
                             );
                         } else {
                             self.oauth_status = Some(
@@ -981,13 +1280,14 @@ impl App {
                 let base = self.cfg.orchestrator_url.clone();
                 return Task::perform(
                     async move {
-                        let long_tok = noxes_core::exchange_desktop_token(&base, &tok)
-                            .await
-                            .unwrap_or(tok);
+                        let (long_tok, email) = match noxes_core::exchange_desktop_token(&base, &tok).await {
+                            Ok((t, e)) => (t, e),
+                            Err(_) => (tok, None),
+                        };
                         let srvs = noxes_core::list_servers(&base, &long_tok).await;
-                        (long_tok, srvs)
+                        (long_tok, email, srvs)
                     },
-                    |(t, r)| Message::CloudLoginSynced(t, r),
+                    |(t, e, r)| Message::CloudLoginSynced(t, e, r),
                 );
             }
             Message::SignOut => {
@@ -1013,8 +1313,11 @@ impl App {
                     );
                 }
             }
-            Message::CloudLoginSynced(long_tok, res) => {
+            Message::CloudLoginSynced(long_tok, email, res) => {
                 self.cfg.auth_token = Some(long_tok);
+                if email.is_some() {
+                    self.cfg.auth_email = email;
+                }
                 self.persist_cfg();
                 return self.update(Message::CloudServersLoaded(res));
             }
@@ -1049,11 +1352,15 @@ impl App {
                     self.oauth_status = Some(e.message);
                 }
             },
-            Message::CloudChangesLoaded(res) => {
-                if let Ok(list) = res {
+            Message::CloudChangesLoaded(res) => match res {
+                Ok(list) => {
                     self.cloud_changes = list;
                 }
+                Err(e) => {
+                    self.change_action_status = Some(format!("Could not load cloud changes: {}", e.message));
+                }
             }
+            Message::ServerScanSynced(_) => {}
             Message::RefreshPlayers => {
                 if let (Some(tok), Some(srv_id)) = (
                     self.cfg.auth_token.clone(),
@@ -1197,6 +1504,25 @@ impl App {
         Task::none()
     }
 
+    fn active_cloud_server_id(&self) -> Option<String> {
+        self.cfg.cloud_server_id.clone().or_else(|| {
+            (!self.server_id_input.trim().is_empty())
+                .then(|| self.server_id_input.trim().to_string())
+        })
+    }
+
+    fn fetch_cloud_changes_task(&self) -> Task<Message> {
+        if let (Some(tok), Some(srv_id)) = (self.cfg.auth_token.clone(), self.active_cloud_server_id()) {
+            let base = self.cfg.orchestrator_url.clone();
+            Task::perform(
+                async move { noxes_core::list_changes(&base, &tok, &srv_id).await },
+                Message::CloudChangesLoaded,
+            )
+        } else {
+            Task::none()
+        }
+    }
+
     fn run_selected_verify(&self) -> Vec<noxes_core::VerificationReport> {
         let Some(srv) = self.selected.and_then(|i| self.servers.get(i)) else {
             return Vec::new();
@@ -1206,11 +1532,13 @@ impl App {
 
     fn refresh_git_panel(&mut self) {
         let Some(srv) = self.selected.and_then(|i| self.servers.get(i)) else {
+            self.git_is_repo = false;
             self.git_summary = "Select a local server under Servers first.".into();
             return;
         };
         match noxes_core::git_status(Path::new(&srv.path)) {
             Ok(st) if st.is_repo => {
+                self.git_is_repo = true;
                 self.git_summary = format!(
                     "Branch: {}  ·  Clean: {}",
                     st.branch.unwrap_or_else(|| "HEAD".into()),
@@ -1220,12 +1548,16 @@ impl App {
                     noxes_core::git_log(Path::new(&srv.path), 14).unwrap_or_default();
             }
             Ok(_) => {
+                self.git_is_repo = false;
                 self.git_summary =
                     "Not a git repository yet. Initialize git to enable fail-closed checkpoints."
                         .into();
                 self.git_commits.clear();
             }
-            Err(e) => self.git_summary = format!("Git check failed: {e}"),
+            Err(e) => {
+                self.git_is_repo = false;
+                self.git_summary = format!("Git check failed: {e}");
+            }
         }
     }
 
@@ -1392,10 +1724,13 @@ impl App {
         .spacing(2);
 
         container(
-            column![nav, Space::new().height(Length::Fill), footer]
-                .width(Length::Fill)
-                .height(Length::Fill)
-                .padding([8, 10]),
+            column![
+                scrollable(nav).width(Length::Fill).height(Length::Fill),
+                footer,
+            ]
+            .width(Length::Fill)
+            .height(Length::Fill)
+            .padding([8, 10]),
         )
         .width(Length::Fixed(224.0))
         .height(Length::Fill)
@@ -1420,6 +1755,7 @@ impl App {
                 signed_in: self.is_signed_in(),
                 auth_email: self.cfg.auth_email.as_deref(),
                 cloud_server_label: cloud_srv_label,
+                active_model: &self.active_model,
             }),
             Page::Servers => views::servers::view(views::servers::ServersProps {
                 servers: &self.servers,
@@ -1435,17 +1771,27 @@ impl App {
                 error: self.error.as_deref(),
             }),
             Page::Resources => views::resources::view(selected_srv, &self.resource_query),
-            Page::Assets => views::studio_3d::view(
-                &self.asset_dir_input,
-                &self.asset_cards,
-                self.selected_asset,
-                selected_srv.map(|s| s.name.as_str()),
-                self.install_asset_status.as_deref(),
-            ),
+            Page::Assets => views::studio_3d::view(views::studio_3d::Studio3dProps {
+                asset_dir: &self.asset_dir_input,
+                cards: &self.asset_cards,
+                selected: self.selected_asset,
+                selected_server_name: selected_srv.map(|s| s.name.as_str()),
+                install_status: self.install_asset_status.as_deref(),
+                gen_name: &self.studio_gen_name,
+                gen_prompt: &self.studio_gen_prompt,
+                generating: self.studio_generating,
+                gen_status: self.studio_gen_status.as_deref(),
+                signed_in: self.is_signed_in(),
+            }),
             Page::Changes => views::changes::view(views::changes::ChangesProps {
                 git_summary: &self.git_summary,
+                git_is_repo: self.git_is_repo,
                 git_commits: &self.git_commits,
                 cloud_changes: &self.cloud_changes,
+                expanded_change: self.expanded_change.as_deref(),
+                busy_change: self.busy_change.as_deref(),
+                action_status: self.change_action_status.as_deref(),
+                selected_server_name: selected_srv.map(|s| s.name.as_str()),
                 signed_in: self.is_signed_in(),
                 has_server: selected_srv.is_some(),
             }),
@@ -1511,7 +1857,7 @@ fn scan_verify_paths(srv_path: &str) -> Vec<PathBuf> {
     };
     scan.resources
         .into_iter()
-        .take(15)
+        .take(150)
         .map(|r| Path::new(srv_path).join(r.relative_path))
         .collect()
 }
@@ -1522,7 +1868,7 @@ fn verify_server_path(srv_path: &str) -> Vec<noxes_core::VerificationReport> {
     };
     scan.resources
         .into_iter()
-        .take(15)
+        .take(150)
         .map(|r| noxes_core::verify_resource(&Path::new(srv_path).join(r.relative_path)))
         .collect()
 }

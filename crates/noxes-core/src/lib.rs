@@ -12,10 +12,12 @@ pub mod verifier;
 pub mod ws_agent;
 
 pub use api::{
-    create_server, create_thread, exchange_desktop_token, get_thread_messages, list_changes,
-    list_players, list_servers,
-    list_threads, mint_session_token, send_chat_message, ApiError, ChatMessageDto, ChatResponse,
-    ChatThread, CreatedServer, RemoteChange, RemotePlayer, RemoteServer,
+    apply_change, cancel_change, create_server, create_thread, exchange_desktop_token,
+    generate_studio_3d, get_me, get_thread_messages, list_changes, list_models, list_players,
+    list_servers, list_threads, mint_session_token, rollback_change, scan_server,
+    send_chat_message, ApiError, ChangeActionResponse, ChatMessageDto, ChatResponse, ChatThread,
+    CreatedServer, MeResponse, ModelOption, ModelsResponse, RemoteChange, RemotePlayer,
+    RemoteServer, ScanServerResponse, StudioGenerateResponse,
 };
 pub use cloud::{CloudJobKind, CloudJobRequest, CloudJobStatus, ComputeTarget};
 pub use config::{load_config, save_config, NoxesConfig, DEFAULT_ORCHESTRATOR_URL, DEFAULT_WEB_URL};
@@ -24,7 +26,10 @@ pub use fivem::{
     find_resource_errors, parse_console_line, send_rcon_command, tail_console_log,
     ConsoleLogEntry, LogLevel, TxAdminConfig,
 };
-pub use git::{create_checkpoint, git_log, git_status, rollback_to_sha, CheckpointCommit, GitStatus};
+pub use git::{
+    create_checkpoint, git_log, git_status, init_git_repo, rollback_files_to_sha,
+    rollback_to_sha, CheckpointCommit, GitStatus,
+};
 pub use glb_preview::{inspect_glb, GlbSummary};
 pub use oauth::{
     await_oauth_callback, build_desktop_auth_url, build_sign_in_url, extract_query_param,

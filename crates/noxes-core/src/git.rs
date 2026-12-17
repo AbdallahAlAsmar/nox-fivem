@@ -74,12 +74,64 @@ pub fn git_status(server_directory: &Path) -> Result<GitStatus, String> {
     })
 }
 
+fn ensure_git_identity(dir: &Path) {
+    let has_name = Command::new("git")
+        .args(["config", "user.name"])
+        .current_dir(dir)
+        .output()
+        .is_ok_and(|o| o.status.success() && !String::from_utf8_lossy(&o.stdout).trim().is_empty());
+    if !has_name {
+        let _ = Command::new("git")
+            .args(["config", "user.name", "NOXES Studio"])
+            .current_dir(dir)
+            .output();
+    }
+    let has_email = Command::new("git")
+        .args(["config", "user.email"])
+        .current_dir(dir)
+        .output()
+        .is_ok_and(|o| o.status.success() && !String::from_utf8_lossy(&o.stdout).trim().is_empty());
+    if !has_email {
+        let _ = Command::new("git")
+            .args(["config", "user.email", "studio@noxes.local"])
+            .current_dir(dir)
+            .output();
+    }
+}
+
+pub fn init_git_repo(server_directory: &Path) -> Result<CheckpointCommit, String> {
+    let dir = ensure_git_scope(server_directory)?;
+    let init_out = Command::new("git")
+        .args(["init"])
+        .current_dir(&dir)
+        .output()
+        .map_err(|e| format!("Failed to initialize git: {e}"))?;
+    if !init_out.status.success() {
+        return Err(format!(
+            "git init failed: {}",
+            String::from_utf8_lossy(&init_out.stderr)
+        ));
+    }
+
+    let gitignore_path = dir.join(".gitignore");
+    if !gitignore_path.exists() {
+        let _ = std::fs::write(
+            &gitignore_path,
+            "cache/\n*.log\n*.dmp\nnode_modules/\nfxserver.log\n",
+        );
+    }
+
+    ensure_git_identity(&dir);
+    create_checkpoint(&dir, "initial", Some("noxes initial checkpoint"))
+}
+
 pub fn create_checkpoint(
     server_directory: &Path,
     change_id: &str,
     message: Option<&str>,
 ) -> Result<CheckpointCommit, String> {
     let dir = ensure_git_scope(server_directory)?;
+    ensure_git_identity(&dir);
 
     let add_out = Command::new("git")
         .args(["add", "-A"])
@@ -148,6 +200,58 @@ pub fn rollback_to_sha(server_directory: &Path, sha: &str) -> Result<bool, Strin
         .output()
         .map_err(|e| format!("Failed to rollback: {e}"))?;
     Ok(out.status.success())
+}
+
+pub fn rollback_files_to_sha(
+    server_directory: &Path,
+    sha: &str,
+    files: &[String],
+) -> Result<Vec<String>, String> {
+    if !is_valid_sha(sha) {
+        return Err(format!(
+            "Invalid commit SHA '{sha}': expected 7-40 hex characters"
+        ));
+    }
+    let dir = ensure_git_scope(server_directory)?;
+    let sha_trim = sha.trim();
+    if files.is_empty() {
+        let ok = rollback_to_sha(&dir, sha_trim)?;
+        if !ok {
+            return Err(format!("git reset --hard {sha_trim} failed"));
+        }
+        return Ok(Vec::new());
+    }
+
+    let mut restored = Vec::new();
+    for rel in files {
+        let rel_norm = rel.replace('\\', "/");
+        let in_commit = Command::new("git")
+            .args(["cat-file", "-e", &format!("{sha_trim}:{rel_norm}")])
+            .current_dir(&dir)
+            .output()
+            .is_ok_and(|o| o.status.success());
+
+        if in_commit {
+            let co = Command::new("git")
+                .args(["checkout", sha_trim, "--", &rel_norm])
+                .current_dir(&dir)
+                .output()
+                .map_err(|e| format!("Failed restoring {rel_norm}: {e}"))?;
+            if !co.status.success() {
+                return Err(format!(
+                    "Failed restoring {rel_norm}: {}",
+                    String::from_utf8_lossy(&co.stderr)
+                ));
+            }
+            restored.push(rel_norm);
+        } else if let Ok(scoped) = crate::filesystem::ensure_scoped_allow_missing(&dir, &rel_norm) {
+            if scoped.is_file() {
+                let _ = std::fs::remove_file(&scoped);
+            }
+            restored.push(rel_norm);
+        }
+    }
+    Ok(restored)
 }
 
 pub fn git_log(server_directory: &Path, limit: usize) -> Result<Vec<String>, String> {

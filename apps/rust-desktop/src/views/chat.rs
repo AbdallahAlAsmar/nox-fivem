@@ -36,6 +36,7 @@ pub struct ChatProps<'a> {
     pub signed_in: bool,
     pub auth_email: Option<&'a str>,
     pub cloud_server_label: Option<&'a str>,
+    pub active_model: &'a str,
 }
 
 pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
@@ -53,10 +54,15 @@ pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
         header_row = header_row.push(
             row![
                 widgets::status_badge(label, theme::SUCCESS, theme::TEXT_BODY),
-                button(text("New chat").size(12).color(theme::TEXT_SECONDARY))
-                    .on_press(Message::NewChatThread)
-                    .padding([6, 10])
-                    .style(|_, s| theme::btn_chip(s)),
+                button(
+                    text("New chat")
+                        .size(12)
+                        .wrapping(iced::widget::text::Wrapping::None)
+                        .color(theme::TEXT_SECONDARY),
+                )
+                .on_press(Message::NewChatThread)
+                .padding([6, 14])
+                .style(|_, s| theme::btn_chip(s)),
             ]
             .spacing(8)
             .align_y(Alignment::Center),
@@ -122,11 +128,13 @@ pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
                 ]
                 .spacing(10)
                 .align_y(Alignment::Center),
-                text(
+                text(if p.signed_in {
                     p.auth_email
                         .map(|e| format!("Signed in as {e}. Pick a starter or describe what you want to ship."))
-                        .unwrap_or_else(|| "Pick a local command or sign in to message Noxes Cloud.".into()),
-                )
+                        .unwrap_or_else(|| "Signed in to Noxes Cloud. Pick a starter or describe what you want to ship.".into())
+                } else {
+                    "Pick a local command or sign in under Account to message Noxes Cloud.".into()
+                })
                 .size(13)
                 .color(theme::TEXT_SECONDARY),
                 Space::new().height(Length::Fixed(6.0)),
@@ -157,9 +165,9 @@ pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
         }
     }
 
-    let chips = ["/caps", "/verify", "/assets", "/help", "/clear"]
+    let mut chips = ["/caps", "/verify", "/assets", "/help", "/clear"]
         .iter()
-        .fold(row![].spacing(6), |r, cmd| {
+        .fold(row![].spacing(6).align_y(Alignment::Center), |r, cmd| {
             r.push(
                 button(
                     text(*cmd)
@@ -172,6 +180,20 @@ pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
                 .style(|_, s| theme::btn_chip(s)),
             )
         });
+    if p.signed_in {
+        let model_short = p.active_model.rsplit('/').next().unwrap_or(p.active_model);
+        chips = chips.push(Space::new().width(Length::Fill)).push(
+            button(
+                text(format!("Model: {model_short}"))
+                    .size(11)
+                    .font(theme::mono(Weight::Medium))
+                    .color(theme::TEXT),
+            )
+            .on_press(Message::CycleChatModel)
+            .padding([5, 10])
+            .style(|_, s| theme::btn_chip(s)),
+        );
+    }
 
     let send_enabled = !p.sending && !p.draft.trim().is_empty();
     let mut send_btn = button(
@@ -282,18 +304,50 @@ fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
             .spacing(7)
             .align_y(Alignment::Center);
 
-            if entry.tools.iter().any(|t| t == "propose_file_change") {
-                hdr = hdr.push(Space::new().width(Length::Fill)).push(
-                    button(
-                        text("Changes staged · Review →")
-                            .size(11)
-                            .font(theme::sans(Weight::Medium))
-                            .color(theme::CANVAS),
-                    )
-                    .on_press(Message::Navigate(Page::Changes))
-                    .padding([4, 10])
-                    .style(|_, s| theme::btn_primary(s)),
-                );
+            let staged_edit = entry
+                .tools
+                .iter()
+                .any(|t| t == "propose_remote_write" || t == "propose_file_change");
+            let built_3d = entry.tools.iter().any(|t| {
+                matches!(
+                    t.as_str(),
+                    "generate_sand3d_model"
+                        | "generate_ai_3d_from_prompt"
+                        | "generate_prop_assets"
+                        | "build_custom_weapon_pack"
+                        | "build_vehicle_pack"
+                        | "build_feature_bundle"
+                )
+            });
+
+            if staged_edit || built_3d {
+                hdr = hdr.push(Space::new().width(Length::Fill));
+                if built_3d {
+                    hdr = hdr.push(
+                        button(
+                            text("View in 3D Studio →")
+                                .size(11)
+                                .font(theme::sans(Weight::Medium))
+                                .color(theme::TEXT),
+                        )
+                        .on_press(Message::Navigate(Page::Assets))
+                        .padding([4, 10])
+                        .style(|_, s| theme::btn_secondary(s)),
+                    );
+                }
+                if staged_edit {
+                    hdr = hdr.push(
+                        button(
+                            text("Changes staged · Review →")
+                                .size(11)
+                                .font(theme::sans(Weight::Medium))
+                                .color(theme::CANVAS),
+                        )
+                        .on_press(Message::Navigate(Page::Changes))
+                        .padding([4, 10])
+                        .style(|_, s| theme::btn_primary(s)),
+                    );
+                }
             }
 
             let mut msg_col = column![hdr].spacing(10).width(Length::Fill);

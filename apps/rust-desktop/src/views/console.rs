@@ -28,7 +28,7 @@ pub fn view<'a>(
                 .style(theme::input_style)
                 .width(Length::Fill),
             button(
-                text("Tail log")
+                text("Load log")
                     .size(13)
                     .font(theme::sans(Weight::Medium))
                     .color(theme::CANVAS),
@@ -56,7 +56,7 @@ pub fn view<'a>(
         content = content.push(widgets::empty_state(
             Icon::Console,
             "No log lines loaded",
-            "Paste the path to an FXServer console log file and click Tail log to inspect the latest 80 lines.",
+            "Paste the path to an FXServer console log file and click Load log to inspect the latest 80 lines.",
             "Load log",
             Message::TailConsole,
         ));

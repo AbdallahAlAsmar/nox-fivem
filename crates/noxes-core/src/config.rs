@@ -61,6 +61,9 @@ pub struct NoxesConfig {
     /// Hard safety policy: never inspect or decrypt FiveM Escrow (.fxap) assets.
     #[serde(default = "default_true")]
     pub block_escrow_inspection: bool,
+    /// Preferred Cloud AI model id (defaults to orchestrator `auto/best-coding`).
+    #[serde(default)]
+    pub chat_model: Option<String>,
 }
 
 fn default_orchestrator_url() -> String {
@@ -93,6 +96,7 @@ impl Default for NoxesConfig {
             local_codewalker_path: None,
             local_blender_path: None,
             block_escrow_inspection: true,
+            chat_model: None,
         }
     }
 }

@@ -22,7 +22,7 @@ pub fn view<'a>(
     ]
     .align_y(Alignment::Center);
 
-    if signed_in {
+    if signed_in && !players.is_empty() {
         header = header.push(
             button(
                 row![

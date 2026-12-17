@@ -93,7 +93,16 @@ pub fn scan_asset_previews(base: &Path) -> Vec<AssetPreviewCard> {
             let (glb_summary, version, bytes, meshes, primitives, materials) =
                 match noxes_core::inspect_glb(&p) {
                     Ok(s) => (
-                        format!("{} meshes · {} mats · {} KB", s.meshes, s.materials, s.bytes / 1024),
+                        {
+                            let size_label = if s.bytes >= 1024 {
+                                format!("{:.1} KB", s.bytes as f64 / 1024.0)
+                            } else {
+                                format!("{} B", s.bytes)
+                            };
+                            let mesh_word = if s.meshes == 1 { "mesh" } else { "meshes" };
+                            let mat_word = if s.materials == 1 { "mat" } else { "mats" };
+                            format!("{} {mesh_word} · {} {mat_word} · {size_label}", s.meshes, s.materials)
+                        },
                         Some(s.version),
                         Some(s.bytes as u64),
                         Some(s.meshes),
@@ -230,38 +239,52 @@ pub fn inspect_server(path: &Path, cancel: &AtomicBool) -> Result<LocalServer, S
     if resource_dir.is_none() && cfg_path.is_none() {
         return Err("This folder has no server.cfg or resources directory.".into());
     }
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Folder scan cancelled.".into());
+    }
+    let resources_root = [path.join("resources"), path.join("server-data/resources")]
+        .into_iter()
+        .find(|p| p.is_dir());
     let mut resources = Vec::new();
-    if let Some(dir) = resource_dir.as_ref() {
-        let entries = std::fs::read_dir(dir)
-            .map_err(|error| format!("Could not read resources folder: {error}"))?;
-        for entry in entries {
-            if cancel.load(Ordering::Relaxed) {
-                return Err("Folder scan cancelled.".into());
+    let mut detected_fw = None;
+    if let Some(root_res) = resources_root.as_ref() {
+        let scan_base = root_res.parent().unwrap_or(path).to_path_buf();
+        if let Ok(scan) = noxes_core::Scanner::new(scan_base).scan_all() {
+            resources = scan.resources.into_iter().map(|r| r.name).collect();
+            if !scan.framework.is_empty() && scan.framework != "unknown" {
+                detected_fw = Some(scan.framework);
             }
-            let entry = entry.map_err(|e| format!("Could not inspect resource: {e}"))?;
-            if entry
-                .file_type()
-                .map_err(|e| format!("Could not inspect resource: {e}"))?
-                .is_dir()
-            {
-                if let Some(name) = entry.file_name().to_str() {
-                    resources.push(name.to_owned());
+        }
+    }
+    if cancel.load(Ordering::Relaxed) {
+        return Err("Folder scan cancelled.".into());
+    }
+    if resources.is_empty() {
+        if let Some(dir) = resources_root.as_ref() {
+            let entries = std::fs::read_dir(dir)
+                .map_err(|error| format!("Could not read resources folder: {error}"))?;
+            for entry in entries.flatten() {
+                if entry.file_type().is_ok_and(|ft| ft.is_dir()) {
+                    if let Some(name) = entry.file_name().to_str() {
+                        resources.push(name.to_owned());
+                    }
                 }
             }
         }
-        resources.sort_unstable_by_key(|name| name.to_lowercase());
     }
+    resources.sort_unstable_by_key(|name| name.to_lowercase());
+    resources.dedup();
     let has_server_cfg = cfg_path.is_some();
     let cfg = cfg_path
         .map(|p| std::fs::read_to_string(p).map_err(|e| format!("Could not read server.cfg: {e}")))
         .transpose()?
         .unwrap_or_default()
         .to_lowercase();
-    let framework = if cfg.contains("qbx_core") {
+    let framework = if cfg.contains("qbx_core") || detected_fw.as_deref() == Some("qbox") {
         "QBox"
-    } else if cfg.contains("qb-core") || cfg.contains("qbcore") {
+    } else if cfg.contains("qb-core") || cfg.contains("qbcore") || detected_fw.as_deref() == Some("qbcore") {
         "QBCore"
-    } else if cfg.contains("es_extended") {
+    } else if cfg.contains("es_extended") || detected_fw.as_deref() == Some("esx") {
         "ESX"
     } else {
         "Custom"
@@ -328,4 +351,74 @@ pub fn system_animations_enabled() -> bool {
 #[cfg(not(windows))]
 pub fn system_animations_enabled() -> bool {
     true
+}
+
+pub fn find_default_console_log(server_path: &Path) -> Option<String> {
+    let mut candidates = vec![
+        server_path.join("fxserver.log"),
+        server_path.join("server.log"),
+        server_path.join("citizen").join("fxserver.log"),
+    ];
+    if let Some(parent) = server_path.parent() {
+        candidates.push(parent.join("default").join("logs").join("fxserver.log"));
+        candidates.push(parent.join("logs").join("fxserver.log"));
+    }
+    candidates
+        .into_iter()
+        .find(|p| p.is_file())
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+fn decode_base64(input: &str) -> Result<Vec<u8>, String> {
+    let mut buf = Vec::with_capacity(input.len() * 3 / 4);
+    let mut val = 0u32;
+    let mut bits = -8i32;
+    for b in input.bytes() {
+        if b.is_ascii_whitespace() || b == b'=' {
+            continue;
+        }
+        let d = match b {
+            b'A'..=b'Z' => (b - b'A') as u32,
+            b'a'..=b'z' => (b - b'a' + 26) as u32,
+            b'0'..=b'9' => (b - b'0' + 52) as u32,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return Err("Invalid base64 payload from Cloud 3D API".into()),
+        };
+        val = (val << 6) | d;
+        bits += 6;
+        if bits >= 0 {
+            buf.push(((val >> bits) & 0xFF) as u8);
+            bits -= 8;
+        }
+    }
+    Ok(buf)
+}
+
+pub fn save_generated_studio_asset(
+    base_dir: &Path,
+    res: &noxes_core::StudioGenerateResponse,
+) -> Result<String, String> {
+    let glb_dir = base_dir.join("preview_glb");
+    let icon_dir = base_dir.join("icons");
+    std::fs::create_dir_all(&glb_dir).map_err(|e| format!("Failed creating preview_glb/: {e}"))?;
+    std::fs::create_dir_all(&icon_dir).map_err(|e| format!("Failed creating icons/: {e}"))?;
+    let safe: String = res
+        .asset_name
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() || c == '_' || c == '-' { c } else { '_' })
+        .collect();
+    let name = if safe.is_empty() { "noxes_prop".to_string() } else { safe };
+
+    if let Some(b64) = &res.glb_base64 {
+        let bytes = decode_base64(b64)?;
+        std::fs::write(glb_dir.join(format!("{name}.glb")), bytes)
+            .map_err(|e| format!("Failed writing {name}.glb: {e}"))?;
+    }
+    if let Some(b64) = &res.icon_base64 {
+        let bytes = decode_base64(b64)?;
+        std::fs::write(icon_dir.join(format!("{name}.png")), bytes)
+            .map_err(|e| format!("Failed writing {name}.png: {e}"))?;
+    }
+    Ok(res.note.clone())
 }

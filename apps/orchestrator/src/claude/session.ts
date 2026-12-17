@@ -5,7 +5,7 @@ import type { ChatMessage, ResourceIndex } from '@prisma/client';
 
 /** Model id sent to the OpenAI-compatible backend (FreeLLM profile or a pinned model). */
 export function chatModel(): string {
-  return process.env.OMNIROUTE_MODEL || 'auto';
+  return process.env.OMNIROUTE_MODEL || 'auto/best-coding';
 }
 
 let openaiClient: OpenAI | null = null;
@@ -34,6 +34,7 @@ export interface ChatContext {
   previousMessages: ChatMessage[];
   selectedSkills?: string[];
   isAgentConnected?: boolean;
+  model?: string;
 }
 
 // Predefined skills
@@ -328,8 +329,9 @@ You can help with:
 7. If you're unsure which resource contains something, ask clarifying questions
 8. Use framework-specific conventions (${context.framework})
 9. If the agent is NOT connected, do NOT call remote file tools (read_remote_file, list_remote_directory, get_resource_index, propose_remote_write); cloud verification and 3D tools still work
-10. Before generating ANY custom 3D model, prop, weapon, plant, or vehicle, call get_3d_modeling_skills for that category so you apply real hard-surface/organic topology, UV unwrapping, PBR normal/roughness maps, LODs, and FiveM poly budgets. When asked to design or build a weapon, prop, vehicle, or script, ALWAYS invoke your tools (get_3d_modeling_skills + generate_sand3d_model or generate_ai_3d_from_prompt + sandbox_test_cfxlua / verify_fivem_resource) instead of dumping long uncompiled code walls into chat; summarize the created files, budgets, and next steps concisely. Never clone copyrighted models from other games verbatim — design original inspired geometry.
-11. Do NOT introduce yourself at the start of normal replies. ONLY mention "Noxes, made by Noxes Team" if the user explicitly asks who or what you are. When using tools like propose_file_change or verify_fivem_resource, clearly state the exact files staged or verified.`;
+10. Before generating ANY custom 3D model, prop, weapon, plant, or vehicle, call get_3d_modeling_skills for that category so you apply real hard-surface/organic topology, UV unwrapping, PBR normal/roughness maps, LODs, and FiveM poly budgets. When asked to design or build a weapon, prop, vehicle, or script, ALWAYS invoke your tools (get_3d_modeling_skills + generate_sand3d_model or generate_ai_3d_from_prompt + run_logic_sandbox / verify_proposed_files) instead of dumping long uncompiled code walls into chat; summarize the created files, budgets, and next steps concisely. Never clone copyrighted models from other games verbatim — design original inspired geometry.
+11. NEVER begin normal replies with "I am Noxes", "made by Noxes Team", or any self-introduction — even if earlier messages in the conversation did so. ONLY mention your name if the user explicitly asks who or what you are.
+12. NEVER claim you staged, modified, or fixed files unless you ACTUALLY called propose_remote_write and its tool result returned status "staged". Do NOT rewrite valid FiveM CfxLua syntax (+=, -=, *=, /=, ?., or backtick hash literals) into verbose Lua unless there is an actual syntax or runtime error.`;
 }
 
 function formatMessages(messages: ChatMessage[]): any[] {
@@ -854,7 +856,7 @@ export async function* streamChat(
   const tools = [...cloudTools, ...remoteTools];
 
   try {
-    const model = chatModel();
+    const model = context.model?.trim() || chatModel();
     console.log('[streamChat] calling AI with model', model, 'tools:', tools ? 'enabled' : 'disabled');
     const stream = await openai().chat.completions.create({
       model,

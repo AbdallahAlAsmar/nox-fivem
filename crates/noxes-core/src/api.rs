@@ -122,9 +122,80 @@ pub struct RemoteChange {
     #[serde(default)]
     pub created_at: Option<String>,
     #[serde(default)]
-    pub git_commit_sha: Option<String>,
+    pub git_checkpoint_sha: Option<String>,
     #[serde(default)]
-    pub diff: String,
+    pub files_touched: Vec<String>,
+    #[serde(default)]
+    pub diff: Option<String>,
+    #[serde(default)]
+    pub apply_result: Option<serde_json::Value>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeResponse {
+    pub user_id: String,
+    #[serde(default)]
+    pub org_id: String,
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub role: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelOption {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub tier: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelsResponse {
+    pub default_model: String,
+    #[serde(default)]
+    pub models: Vec<ModelOption>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChangeActionResponse {
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub change_id: String,
+    #[serde(default)]
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanServerResponse {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default)]
+    pub framework: String,
+    #[serde(default)]
+    pub resource_count: usize,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StudioGenerateResponse {
+    #[serde(default)]
+    pub ok: bool,
+    pub asset_name: String,
+    #[serde(default)]
+    pub backend: String,
+    #[serde(default)]
+    pub note: String,
+    #[serde(default)]
+    pub glb_base64: Option<String>,
+    #[serde(default)]
+    pub icon_base64: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -158,6 +229,17 @@ struct CreateThreadBody<'a> {
 #[derive(Serialize)]
 struct ChatBody<'a> {
     message: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    model: Option<&'a str>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct StudioGenerateBody<'a> {
+    asset_name: &'a str,
+    prompt: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    preset: Option<&'a str>,
 }
 
 fn normalize_api_base(base_url: &str) -> Result<String, ApiError> {
@@ -223,10 +305,12 @@ async fn check_response<T: for<'de> Deserialize<'de>>(res: reqwest::Response) ->
 #[derive(Debug, Clone, Deserialize)]
 struct DesktopTokenResponse {
     token: String,
+    #[serde(default)]
+    email: Option<String>,
 }
 
 /// Exchange a short-lived Clerk JWT (60s TTL) for a persistent `nox_live_...` desktop token.
-pub async fn exchange_desktop_token(base_url: &str, clerk_jwt: &str) -> Result<String, ApiError> {
+pub async fn exchange_desktop_token(base_url: &str, clerk_jwt: &str) -> Result<(String, Option<String>), ApiError> {
     let base = normalize_api_base(base_url)?;
     let res = http_client(15)?
         .post(format!("{base}/api/desktop-token"))
@@ -235,7 +319,29 @@ pub async fn exchange_desktop_token(base_url: &str, clerk_jwt: &str) -> Result<S
         .await
         .map_err(net_err)?;
     let parsed: DesktopTokenResponse = check_response(res).await?;
-    Ok(parsed.token)
+    Ok((parsed.token, parsed.email))
+}
+
+pub async fn get_me(base_url: &str, token: &str) -> Result<MeResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(15)?
+        .get(format!("{base}/api/me"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn list_models(base_url: &str, token: &str) -> Result<ModelsResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(15)?
+        .get(format!("{base}/api/models"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
 }
 
 pub async fn list_servers(base_url: &str, token: &str) -> Result<Vec<RemoteServer>, ApiError> {
@@ -333,12 +439,95 @@ pub async fn send_chat_message(
     token: &str,
     thread_id: &str,
     message: &str,
+    model: Option<&str>,
 ) -> Result<ChatResponse, ApiError> {
     let base = normalize_api_base(base_url)?;
     let res = http_client(120)?
         .post(format!("{base}/api/threads/{thread_id}/chat"))
         .bearer_auth(token.trim())
-        .json(&ChatBody { message })
+        .json(&ChatBody { message, model })
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn apply_change(
+    base_url: &str,
+    token: &str,
+    change_id: &str,
+) -> Result<ChangeActionResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(90)?
+        .post(format!("{base}/api/changes/{change_id}/apply"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn cancel_change(
+    base_url: &str,
+    token: &str,
+    change_id: &str,
+) -> Result<ChangeActionResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(30)?
+        .post(format!("{base}/api/changes/{change_id}/cancel"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn rollback_change(
+    base_url: &str,
+    token: &str,
+    change_id: &str,
+) -> Result<ChangeActionResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(90)?
+        .post(format!("{base}/api/changes/{change_id}/rollback"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn scan_server(
+    base_url: &str,
+    token: &str,
+    server_id: &str,
+) -> Result<ScanServerResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(60)?
+        .post(format!("{base}/api/servers/{server_id}/scan"))
+        .bearer_auth(token.trim())
+        .send()
+        .await
+        .map_err(net_err)?;
+    check_response(res).await
+}
+
+pub async fn generate_studio_3d(
+    base_url: &str,
+    token: &str,
+    asset_name: &str,
+    prompt: &str,
+    preset: Option<&str>,
+) -> Result<StudioGenerateResponse, ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let res = http_client(180)?
+        .post(format!("{base}/api/studio/generate"))
+        .bearer_auth(token.trim())
+        .json(&StudioGenerateBody {
+            asset_name,
+            prompt,
+            preset,
+        })
         .send()
         .await
         .map_err(net_err)?;
