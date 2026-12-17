@@ -141,7 +141,10 @@ async function readModelStream(response: Response, controller: AbortController, 
     if (idleTimer) clearTimeout(idleTimer);
     reader.releaseLock();
   }
-  if (!content) throw new Error('The model returned an empty response.');
+  if (!content) {
+    if (finishReason === 'length') throw new Error('The model ran out of tokens before producing output.');
+    throw new Error('The model returned an empty response.');
+  }
   return { content, finishReason };
 }
 
@@ -163,11 +166,30 @@ async function generate(turns: Turn[], withFiles: boolean, grillMe = false, budg
     const controller = new AbortController();
     const overallTimer = setTimeout(() => controller.abort(new DOMException('Model request timed out', 'TimeoutError')), timeout);
     try {
-      const response = await fetch(base.replace(/\/$/, '') + '/chat/completions', {
+      const payload: Record<string, unknown> = {
+        model,
+        messages: [{ role: 'system', content: systemPrompt(withFiles, grillMe) }, ...turns],
+        temperature: 0.4,
+        max_tokens: 8192,
+        reasoning_effort: 'low',
+        stream: true,
+      };
+      let response = await fetch(base.replace(/\/$/, '') + '/chat/completions', {
         method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
-        body: JSON.stringify({ model, messages: [{ role: 'system', content: systemPrompt(withFiles, grillMe) }, ...turns], temperature: 0.4, max_tokens: 4096, stream: true }),
+        body: JSON.stringify(payload),
         signal: controller.signal,
       });
+      if (response.status === 400) {
+        const errText = await response.clone().text().catch(() => '');
+        if (/reasoning_effort|unknown|unrecognized|unsupported/i.test(errText)) {
+          delete payload.reasoning_effort;
+          response = await fetch(base.replace(/\/$/, '') + '/chat/completions', {
+            method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + key },
+            body: JSON.stringify(payload),
+            signal: controller.signal,
+          });
+        }
+      }
       const { content, finishReason } = await readModelStream(response, controller, Math.min(45_000, timeout));
       if (finishReason === 'length') throw new Error('The model ran out of tokens before finishing the response.');
       return { ...parse(content), model };
