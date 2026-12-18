@@ -129,13 +129,11 @@ export async function registerRoutes(fastify: FastifyInstance) {
     requireAuth(request);
     const defaultModel = chatModel();
     const models = [
-      { id: 'auto/best-coding', label: 'Auto · Best Coding', tier: 'coding' },
-      { id: 'auto/best-reasoning', label: 'Auto · Best Reasoning', tier: 'reasoning' },
-      { id: 'auto/best-fast', label: 'Auto · Fast', tier: 'fast' },
-      { id: 'agy/claude-sonnet-4-6', label: 'Claude Sonnet 4.6', tier: 'anthropic' },
-      { id: 'agy/claude-opus-4-6-thinking', label: 'Claude Opus 4.6 Thinking', tier: 'anthropic' },
+      { id: 'agy/gemini-4-hydrogen-sonar', label: 'Gemini 4 Hydrogen Sonar (Fast)', tier: 'google' },
       { id: 'agy/gemini-4-hydrogen-high', label: 'Gemini 4 Hydrogen High', tier: 'google' },
       { id: 'cxa/gpt-5.6-terra-high', label: 'GPT 5.6 Terra High', tier: 'openai' },
+      { id: 'auto/best-coding', label: 'Auto · Best Coding', tier: 'coding' },
+      { id: 'auto/best-fast', label: 'Auto · Fast', tier: 'fast' },
       { id: 'openrouter/z-ai/glm-5.3:free', label: 'GLM 5.3 (Free)', tier: 'free' },
     ];
     if (!models.some((m) => m.id === defaultModel)) {

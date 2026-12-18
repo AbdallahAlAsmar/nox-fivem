@@ -5,7 +5,7 @@ import type { ChatMessage, ResourceIndex } from '@prisma/client';
 
 /** Model id sent to the OpenAI-compatible backend (FreeLLM profile or a pinned model). */
 export function chatModel(): string {
-  return process.env.OMNIROUTE_MODEL || 'auto/best-coding';
+  return process.env.OMNIROUTE_MODEL || 'agy/gemini-4-hydrogen-sonar';
 }
 
 let openaiClient: OpenAI | null = null;

@@ -324,8 +324,8 @@ impl App {
         let active_model = cfg
             .chat_model
             .clone()
-            .filter(|m| !m.trim().is_empty())
-            .unwrap_or_else(|| "auto/best-coding".to_string());
+            .filter(|m| !m.trim().is_empty() && m != "auto/best-coding" && m != "agy/claude-sonnet-4-6" && m != "agy/claude-opus-4-6-thinking")
+            .unwrap_or_else(|| "agy/gemini-4-hydrogen-sonar".to_string());
         let console_log_path = selected
             .and_then(|i| servers.get(i))
             .and_then(|s| storage::find_default_console_log(Path::new(&s.path)))
@@ -419,9 +419,10 @@ impl App {
             live_tools: Vec::new(),
             chat_stream_rx: None,
             chat_models: vec![
-                noxes_core::ModelOption { id: "auto/best-coding".into(), label: "Auto · Best Coding".into(), tier: "coding".into() },
-                noxes_core::ModelOption { id: "agy/claude-sonnet-4-6".into(), label: "Claude Sonnet 4.6".into(), tier: "anthropic".into() },
+                noxes_core::ModelOption { id: "agy/gemini-4-hydrogen-sonar".into(), label: "Gemini 4 Hydrogen Sonar".into(), tier: "google".into() },
                 noxes_core::ModelOption { id: "agy/gemini-4-hydrogen-high".into(), label: "Gemini 4 Hydrogen High".into(), tier: "google".into() },
+                noxes_core::ModelOption { id: "cxa/gpt-5.6-terra-high".into(), label: "GPT 5.6 Terra High".into(), tier: "openai".into() },
+                noxes_core::ModelOption { id: "auto/best-coding".into(), label: "Auto · Best Coding".into(), tier: "coding".into() },
                 noxes_core::ModelOption { id: "auto/best-fast".into(), label: "Auto · Fast".into(), tier: "fast".into() },
             ],
             active_model,
