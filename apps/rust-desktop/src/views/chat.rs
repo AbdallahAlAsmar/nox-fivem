@@ -123,7 +123,7 @@ pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
             column![
                 Space::new().height(Length::Fixed(18.0)),
                 row![
-                    img_widget(img_widget::Handle::from_bytes(theme::NOXES_APP_ICON.to_vec()))
+                    img_widget(theme::app_icon_handle())
                         .width(Length::Fixed(28.0))
                         .height(Length::Fixed(28.0)),
                     text("Start a session")
@@ -426,7 +426,7 @@ fn message_row<'a>(idx: usize, entry: &'a ChatEntry, show_thinking: bool) -> Ele
         .into(),
         ChatRole::Assistant => {
             let mut hdr = row![
-                img_widget(img_widget::Handle::from_bytes(theme::NOXES_APP_ICON.to_vec()))
+                img_widget(theme::app_icon_handle())
                     .width(Length::Fixed(18.0))
                     .height(Length::Fixed(18.0)),
                 text(entry.sender.clone())

@@ -469,8 +469,10 @@ impl App {
     fn subscription(&self) -> Subscription<Message> {
         if self.chat_sending || (self.motion && self.scanning) {
             iced::time::every(Duration::from_millis(60)).map(|_| Message::Tick)
-        } else if self.agent_handle.is_some() || self.agent_connecting {
+        } else if self.agent_connecting {
             iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick)
+        } else if self.agent_handle.is_some() {
+            iced::time::every(Duration::from_secs(3)).map(|_| Message::Tick)
         } else {
             Subscription::none()
         }
@@ -1887,7 +1889,7 @@ impl App {
         container(
             row![
                 // Exact approved NOXES wordmark (aspect 2.98:1 -> 66x22px, zero distortion)
-                img_widget(img_widget::Handle::from_bytes(theme::NOXES_WORDMARK.to_vec()))
+                img_widget(theme::wordmark_handle())
                     .width(Length::Fixed(78.0))
                     .height(Length::Fixed(26.0)),
                 container(Space::new())

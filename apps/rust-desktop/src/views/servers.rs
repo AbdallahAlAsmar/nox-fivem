@@ -8,7 +8,6 @@ use crate::widgets;
 use crate::Message;
 use iced::font::Weight;
 use iced::widget::image as img_widget;
-use iced::widget::svg::Handle as SvgHandle;
 use iced::widget::{button, column, container, row, scrollable, svg, text, text_input, Space};
 use iced::{Alignment, Element, Length};
 
@@ -103,14 +102,14 @@ pub fn view<'a>(p: ServersProps<'a>) -> Element<'a, Message> {
             theme::TEXT_MUTED
         };
 
-        let topo = img_widget(img_widget::Handle::from_bytes(theme::NOXES_TERRAIN.to_vec()))
+        let topo = img_widget(theme::terrain_handle())
             .width(Length::Fill)
             .height(Length::Fixed(250.0));
 
         let topo_card = container(
             column![
                 row![
-                    svg(SvgHandle::from_memory(theme::BRAND_TARGET.to_vec()))
+                    svg(theme::brand_target_svg_handle())
                         .width(Length::Fixed(22.0))
                         .height(Length::Fixed(22.0)),
                     text(map_label.to_owned())

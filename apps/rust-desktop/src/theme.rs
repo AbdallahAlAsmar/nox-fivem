@@ -46,12 +46,46 @@ pub const ERROR_BORDER: Color = Color::from_rgba8(220, 38, 38, 0.48);
 pub const FONT_INTER: &[u8] = include_bytes!("../assets/InterVariable.ttf");
 pub const FONT_BARLOW_BOLD: &[u8] = include_bytes!("../assets/BarlowCondensed-Bold.ttf");
 
+use iced::widget::image as img_widget;
+use iced::widget::svg::Handle as SvgHandle;
+use std::sync::OnceLock;
+
 // --- Exact Approved Raster Brand Assets (Section 2 Rule 3: NEVER redrawn/traced) ---
 pub const NOXES_WORDMARK: &[u8] = include_bytes!("../assets/noxes-wordmark.png");
 pub const NOXES_APP_ICON: &[u8] = include_bytes!("../assets/noxes-app-icon.png");
 pub const NOXES_WINDOW_ICON_RGBA: &[u8] = include_bytes!("../assets/noxes-window-icon-64.rgba");
 pub const NOXES_TERRAIN: &[u8] = include_bytes!("../assets/noxes-terrain.png");
 pub const BRAND_TARGET: &[u8] = include_bytes!("../assets/brand-target.svg");
+
+/// Cached handle: `Handle::from_bytes` creates a fresh `Id::Unique` on every call,
+/// which causes `iced_wgpu` to repeatedly allocate new GPU textures when called inside `view()`.
+pub fn wordmark_handle() -> img_widget::Handle {
+    static HANDLE: OnceLock<img_widget::Handle> = OnceLock::new();
+    HANDLE
+        .get_or_init(|| img_widget::Handle::from_bytes(NOXES_WORDMARK))
+        .clone()
+}
+
+pub fn app_icon_handle() -> img_widget::Handle {
+    static HANDLE: OnceLock<img_widget::Handle> = OnceLock::new();
+    HANDLE
+        .get_or_init(|| img_widget::Handle::from_bytes(NOXES_APP_ICON))
+        .clone()
+}
+
+pub fn terrain_handle() -> img_widget::Handle {
+    static HANDLE: OnceLock<img_widget::Handle> = OnceLock::new();
+    HANDLE
+        .get_or_init(|| img_widget::Handle::from_bytes(NOXES_TERRAIN))
+        .clone()
+}
+
+pub fn brand_target_svg_handle() -> SvgHandle {
+    static HANDLE: OnceLock<SvgHandle> = OnceLock::new();
+    HANDLE
+        .get_or_init(|| SvgHandle::from_memory(BRAND_TARGET))
+        .clone()
+}
 
 pub fn sans(weight: iced::font::Weight) -> Font {
     Font {
@@ -389,4 +423,20 @@ pub fn apply_dark_titlebar() -> bool {
 #[cfg(not(windows))]
 pub fn apply_dark_titlebar() -> bool {
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cached_brand_handles_reuse_same_id() {
+        assert_eq!(wordmark_handle().id(), wordmark_handle().id());
+        assert_eq!(app_icon_handle().id(), app_icon_handle().id());
+        assert_eq!(terrain_handle().id(), terrain_handle().id());
+        assert_eq!(
+            brand_target_svg_handle().id(),
+            brand_target_svg_handle().id()
+        );
+    }
 }
