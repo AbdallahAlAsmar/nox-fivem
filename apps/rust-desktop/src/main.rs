@@ -90,11 +90,22 @@ pub enum ChatRole {
 }
 
 #[derive(Debug, Clone)]
+pub struct LiveToolStep {
+    pub name: String,
+    pub detail: String,
+    pub done: bool,
+    pub ok: bool,
+    pub summary: String,
+}
+
+#[derive(Debug, Clone)]
 pub struct ChatEntry {
     pub role: ChatRole,
     pub sender: String,
     pub body: String,
     pub tools: Vec<String>,
+    pub thinking: String,
+    pub tool_steps: Vec<LiveToolStep>,
 }
 
 impl ChatEntry {
@@ -104,6 +115,8 @@ impl ChatEntry {
             sender: sender.into(),
             body: body.into(),
             tools: Vec::new(),
+            thinking: String::new(),
+            tool_steps: Vec::new(),
         }
     }
 }
@@ -136,6 +149,8 @@ pub enum Message {
     ChatSend,
     NewChatThread,
     CycleChatModel,
+    ToggleEntryThinking(usize),
+    ChatStreamEnded(Result<(), noxes_core::ApiError>),
     ChatReplyFinished(Result<(String, String, String, Vec<String>), noxes_core::ApiError>),
     ThreadMessagesLoaded(Result<Vec<noxes_core::ChatMessageDto>, noxes_core::ApiError>),
     ModelsLoaded(Result<noxes_core::ModelsResponse, noxes_core::ApiError>),
@@ -231,6 +246,14 @@ struct App {
     chat_draft: String,
     chat_sending: bool,
     chat_messages: Vec<ChatEntry>,
+    expanded_thinking: Option<usize>,
+    live_status: String,
+    live_thinking: String,
+    live_text: String,
+    live_tools: Vec<LiveToolStep>,
+    chat_stream_rx: Option<
+        Arc<std::sync::Mutex<tokio::sync::mpsc::UnboundedReceiver<noxes_core::ChatStreamEvent>>>,
+    >,
     chat_models: Vec<noxes_core::ModelOption>,
     active_model: String,
     // Tools
@@ -389,6 +412,12 @@ impl App {
             chat_draft: String::new(),
             chat_sending: false,
             chat_messages: Vec::new(),
+            expanded_thinking: None,
+            live_status: String::new(),
+            live_thinking: String::new(),
+            live_text: String::new(),
+            live_tools: Vec::new(),
+            chat_stream_rx: None,
             chat_models: vec![
                 noxes_core::ModelOption { id: "auto/best-coding".into(), label: "Auto · Best Coding".into(), tier: "coding".into() },
                 noxes_core::ModelOption { id: "agy/claude-sonnet-4-6".into(), label: "Claude Sonnet 4.6".into(), tier: "anthropic".into() },
@@ -437,7 +466,7 @@ impl App {
     }
 
     fn subscription(&self) -> Subscription<Message> {
-        if self.motion && self.scanning {
+        if self.chat_sending || (self.motion && self.scanning) {
             iced::time::every(Duration::from_millis(60)).map(|_| Message::Tick)
         } else if self.agent_handle.is_some() || self.agent_connecting {
             iced::time::every(Duration::from_secs(1)).map(|_| Message::Tick)
@@ -619,6 +648,11 @@ impl App {
             Message::CancelRemove => self.confirm_remove = false,
             Message::Tick => {
                 self.phase = (self.phase + 1) % 100;
+                if self.chat_sending {
+                    if let Some(task) = self.drain_chat_stream() {
+                        return task;
+                    }
+                }
                 if let Some(handle) = &self.agent_handle {
                     let (st, label) = handle.status_snapshot();
                     self.agent_status_label = label;
@@ -644,8 +678,63 @@ impl App {
             }
             Message::NewChatThread => {
                 self.chat_messages.clear();
+                self.expanded_thinking = None;
                 self.cfg.active_thread_id = None;
                 self.persist_cfg();
+            }
+            Message::ToggleEntryThinking(idx) => {
+                if self.expanded_thinking == Some(idx) {
+                    self.expanded_thinking = None;
+                } else {
+                    self.expanded_thinking = Some(idx);
+                }
+            }
+            Message::ChatStreamEnded(res) => {
+                if let Some(task) = self.drain_chat_stream() {
+                    if !self.chat_sending {
+                        return task;
+                    }
+                }
+                if self.chat_sending {
+                    self.chat_sending = false;
+                    self.chat_stream_rx = None;
+                    match res {
+                        Ok(()) => {
+                            if !self.live_text.trim().is_empty() || !self.live_tools.is_empty() {
+                                let tools: Vec<String> = self.live_tools.iter().map(|t| t.name.clone()).collect();
+                                let body = if self.live_text.trim().is_empty() {
+                                    "Stream completed.".into()
+                                } else {
+                                    std::mem::take(&mut self.live_text)
+                                };
+                                self.chat_messages.push(ChatEntry {
+                                    role: ChatRole::Assistant,
+                                    sender: "NOXES Cloud".into(),
+                                    body,
+                                    tools,
+                                    thinking: std::mem::take(&mut self.live_thinking),
+                                    tool_steps: std::mem::take(&mut self.live_tools),
+                                });
+                            }
+                        }
+                        Err(e) => {
+                            if e.is_unauthorized() {
+                                self.cfg.auth_token = None;
+                                self.persist_cfg();
+                                self.oauth_status = Some(e.message.clone());
+                            }
+                            self.chat_messages.push(ChatEntry::new(
+                                ChatRole::System,
+                                "Cloud error",
+                                e.message,
+                            ));
+                        }
+                    }
+                    self.live_status.clear();
+                    self.live_thinking.clear();
+                    self.live_text.clear();
+                    self.live_tools.clear();
+                }
             }
             Message::CycleChatModel => {
                 if !self.chat_models.is_empty() {
@@ -870,6 +959,12 @@ impl App {
                 }
 
                 let selected_model = self.active_model.clone();
+                let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+                self.chat_stream_rx = Some(Arc::new(std::sync::Mutex::new(rx)));
+                self.live_status = "Connecting to Noxes Cloud…".to_string();
+                self.live_thinking.clear();
+                self.live_text.clear();
+                self.live_tools.clear();
                 self.chat_sending = true;
                 return Task::perform(
                     async move {
@@ -905,17 +1000,21 @@ impl App {
                                 thr.id
                             }
                         };
-                        let reply = noxes_core::send_chat_message(
+                        let _ = tx.send(noxes_core::ChatStreamEvent::Resolved {
+                            server_id: srv_id,
+                            thread_id: thr_id.clone(),
+                        });
+                        noxes_core::stream_chat_message(
                             &base_url,
                             &token,
                             &thr_id,
                             &wire_prompt,
                             Some(&selected_model),
+                            &tx,
                         )
-                        .await?;
-                        Ok((srv_id, thr_id, reply.response, reply.tools_used))
+                        .await
                     },
-                    Message::ChatReplyFinished,
+                    Message::ChatStreamEnded,
                 );
             }
             Message::ChatReplyFinished(res) => {
@@ -936,6 +1035,8 @@ impl App {
                             sender: "NOXES Cloud".into(),
                             body: text_reply,
                             tools: tools_used,
+                            thinking: String::new(),
+                            tool_steps: Vec::new(),
                         });
                         if had_changes {
                             if let Some(tok) = self.cfg.auth_token.clone() {
@@ -1536,6 +1637,141 @@ impl App {
         Task::none()
     }
 
+    fn drain_chat_stream(&mut self) -> Option<Task<Message>> {
+        let rx_arc = self.chat_stream_rx.clone()?;
+        let mut events = Vec::new();
+        if let Ok(mut rx) = rx_arc.lock() {
+            while let Ok(ev) = rx.try_recv() {
+                events.push(ev);
+            }
+        }
+        let mut refresh_changes = false;
+        let mut finished = false;
+
+        for ev in events {
+            match ev {
+                noxes_core::ChatStreamEvent::Resolved { server_id, thread_id } => {
+                    self.cfg.cloud_server_id = Some(server_id.clone());
+                    self.cfg.active_thread_id = Some(thread_id);
+                    if self.server_id_input.trim().is_empty() {
+                        self.server_id_input = server_id;
+                    }
+                    self.persist_cfg();
+                }
+                noxes_core::ChatStreamEvent::Status(msg) => {
+                    self.live_status = msg;
+                }
+                noxes_core::ChatStreamEvent::Thinking(chunk) => {
+                    self.live_status = "Thinking…".to_string();
+                    self.live_thinking.push_str(&chunk);
+                }
+                noxes_core::ChatStreamEvent::ToolPreparing(name) => {
+                    self.live_status = format!("Preparing {name}…");
+                    let already_open = self
+                        .live_tools
+                        .last()
+                        .is_some_and(|t| t.name == name && !t.done);
+                    if !already_open {
+                        self.live_tools.push(LiveToolStep {
+                            name,
+                            detail: "preparing arguments…".to_string(),
+                            done: false,
+                            ok: true,
+                            summary: String::new(),
+                        });
+                    }
+                }
+                noxes_core::ChatStreamEvent::ToolStart { name, detail } => {
+                    self.live_status = format!("Running {name}…");
+                    if let Some(last) = self
+                        .live_tools
+                        .iter_mut()
+                        .rev()
+                        .find(|t| t.name == name && !t.done)
+                    {
+                        last.detail = detail;
+                    } else {
+                        self.live_tools.push(LiveToolStep {
+                            name,
+                            detail,
+                            done: false,
+                            ok: true,
+                            summary: String::new(),
+                        });
+                    }
+                }
+                noxes_core::ChatStreamEvent::ToolResult { name, ok, summary } => {
+                    if let Some(last) = self
+                        .live_tools
+                        .iter_mut()
+                        .rev()
+                        .find(|t| t.name == name && !t.done)
+                    {
+                        last.done = true;
+                        last.ok = ok;
+                        last.summary = summary;
+                    }
+                    if name == "propose_remote_write" && ok {
+                        refresh_changes = true;
+                    }
+                    self.live_status = "Synthesizing response…".to_string();
+                }
+                noxes_core::ChatStreamEvent::Text(chunk) => {
+                    self.live_status = "Writing response…".to_string();
+                    self.live_text.push_str(&chunk);
+                }
+                noxes_core::ChatStreamEvent::Done {
+                    thread_id,
+                    response,
+                    tools_used,
+                } => {
+                    self.cfg.active_thread_id = Some(thread_id);
+                    self.persist_cfg();
+                    if tools_used.iter().any(|t| t == "propose_remote_write") {
+                        refresh_changes = true;
+                    }
+                    self.chat_messages.push(ChatEntry {
+                        role: ChatRole::Assistant,
+                        sender: "NOXES Cloud".into(),
+                        body: response,
+                        tools: tools_used,
+                        thinking: std::mem::take(&mut self.live_thinking),
+                        tool_steps: std::mem::take(&mut self.live_tools),
+                    });
+                    self.live_text.clear();
+                    self.live_status.clear();
+                    finished = true;
+                }
+                noxes_core::ChatStreamEvent::Error { status, message } => {
+                    if status == Some(401) {
+                        self.cfg.auth_token = None;
+                        self.persist_cfg();
+                        self.oauth_status = Some(message.clone());
+                    }
+                    self.chat_messages.push(ChatEntry::new(
+                        ChatRole::System,
+                        "Cloud error",
+                        message,
+                    ));
+                    self.live_thinking.clear();
+                    self.live_text.clear();
+                    self.live_tools.clear();
+                    self.live_status.clear();
+                    finished = true;
+                }
+            }
+        }
+
+        if finished {
+            self.chat_sending = false;
+            self.chat_stream_rx = None;
+        }
+        if refresh_changes {
+            return Some(self.fetch_cloud_changes_task());
+        }
+        None
+    }
+
     fn active_cloud_server_id(&self) -> Option<String> {
         self.cfg.cloud_server_id.clone().or_else(|| {
             (!self.server_id_input.trim().is_empty())
@@ -1788,6 +2024,11 @@ impl App {
                 auth_email: self.cfg.auth_email.as_deref(),
                 cloud_server_label: cloud_srv_label,
                 active_model: &self.active_model,
+                expanded_thinking: self.expanded_thinking,
+                live_status: &self.live_status,
+                live_thinking: &self.live_thinking,
+                live_text: &self.live_text,
+                live_tools: &self.live_tools,
             }),
             Page::Servers => views::servers::view(views::servers::ServersProps {
                 servers: &self.servers,

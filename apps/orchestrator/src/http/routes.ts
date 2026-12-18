@@ -786,6 +786,152 @@ export async function registerRoutes(fastify: FastifyInstance) {
     }
   );
 
+  // Live SSE streaming chat endpoint — prevents Cloudflare/client timeouts on
+  // multi-step tool loops and streams live thinking, tool calls, and text.
+  fastify.post(
+    '/api/threads/:threadId/chat/stream',
+    {
+      config: {
+        rateLimit: {
+          max: 20,
+          timeWindow: '1 minute',
+          keyGenerator: perUserKey,
+          hook: 'preHandler',
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = requireAuth(request, reply);
+      const params = z.object({ threadId: z.string() }).parse(request.params);
+      const body = z.object({
+        message: z.string().min(1).max(10000),
+        userId: z.string().optional(),
+        selectedSkills: z.array(z.string()).optional(),
+        model: z.string().max(120).optional(),
+      }).parse(request.body);
+      void body.userId;
+      const userId = user.userId;
+
+      let thread = await prisma.chatThread.findFirst({
+        where: { id: params.threadId, server: { orgId: user.orgId } },
+        include: { server: true, messages: { orderBy: { createdAt: 'asc' }, take: 50 } },
+      });
+      if (!thread && /^thread_[a-z0-9]{14,}$/i.test(params.threadId)) {
+        const legacyServerId = params.threadId.replace(/^thread_/, '');
+        const server = await prisma.server.findFirst({
+          where: { id: legacyServerId, orgId: user.orgId },
+        });
+        if (!server) return reply.status(404).send({ error: 'Not found' });
+        thread = (await prisma.chatThread.create({
+          data: { id: params.threadId, serverId: legacyServerId, userId, title: 'New Chat', status: 'open' },
+          include: { server: true, messages: { orderBy: { createdAt: 'asc' }, take: 50 } },
+        })) as any;
+      }
+      if (!thread) return reply.status(404).send({ error: 'Not found' });
+
+      const gateway = (fastify as any).agentGateway;
+      if (!gateway) return reply.status(500).send({ error: 'Agent gateway not initialized' });
+
+      reply.hijack();
+      const raw = reply.raw;
+      raw.writeHead(200, {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+
+      let closed = false;
+      request.raw.on('close', () => {
+        closed = true;
+      });
+      const sendEvent = (event: string, data: unknown) => {
+        if (closed || raw.writableEnded) return;
+        raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      };
+
+      const keepalive = setInterval(() => {
+        if (!closed && !raw.writableEnded) {
+          raw.write(': keepalive\n\n');
+        }
+      }, 8000);
+
+      sendEvent('status', { message: 'Connected to Noxes Cloud' });
+
+      const chunks: string[] = [];
+      const toolsUsed: string[] = [];
+      let lastError: string | undefined;
+
+      try {
+        await handleChatMessage(
+          gateway,
+          thread!.serverId,
+          params.threadId,
+          userId,
+          body.message,
+          (chunk: any) => {
+            if (chunk.type === 'thinking') {
+              sendEvent('thinking', { content: chunk.content });
+            } else if (chunk.type === 'tool_preparing' && typeof chunk.name === 'string') {
+              sendEvent('tool_preparing', { name: chunk.name });
+            } else if (chunk.type === 'tool_start' && typeof chunk.name === 'string') {
+              if (!toolsUsed.includes(chunk.name)) toolsUsed.push(chunk.name);
+              sendEvent('tool_start', { name: chunk.name, detail: chunk.content || '' });
+            } else if (chunk.type === 'tool_result' && typeof chunk.name === 'string') {
+              sendEvent('tool_result', {
+                name: chunk.name,
+                ok: chunk.ok !== false,
+                summary: chunk.content || '',
+              });
+            } else if (chunk.type === 'text') {
+              chunks.push(chunk.content);
+              sendEvent('text', { content: chunk.content });
+            } else if (chunk.type === 'error') {
+              lastError = chunk.content;
+              sendEvent('error', { message: chunk.content });
+            }
+          },
+          body.selectedSkills,
+          body.model,
+        );
+
+        let finalText = chunks.join('');
+        if (!finalText) {
+          if (lastError) {
+            finalText = lastError;
+          } else if (!gateway.isConnected(thread!.serverId)) {
+            finalText = 'The AI has no response because no agent is connected to this server. Pair your FiveM server first to enable file operations and full AI assistance.';
+          } else {
+            finalText = 'The AI did not return a response. Please try again.';
+          }
+        }
+        sendEvent('done', {
+          threadId: params.threadId,
+          response: finalText,
+          toolsUsed,
+        });
+      } catch (error: any) {
+        if (error instanceof ChatCapError) {
+          sendEvent('error', {
+            error: 'cost_cap_exceeded',
+            message: error.message,
+            scope: error.scope,
+            limit: error.limit,
+          });
+        } else {
+          sendEvent('error', { message: error?.message || 'Chat stream failed' });
+        }
+      } finally {
+        clearInterval(keepalive);
+        cache.invalidate(`threads:${thread!.serverId}:${userId}`);
+        cache.invalidate(`thread:${thread!.serverId}:${userId}`);
+        if (!raw.writableEnded) {
+          raw.end();
+        }
+      }
+    },
+  );
+
   // ============================================
   // Players
   // ============================================

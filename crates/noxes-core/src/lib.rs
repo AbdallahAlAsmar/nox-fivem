@@ -15,9 +15,10 @@ pub use api::{
     apply_change, cancel_change, create_server, create_thread, exchange_desktop_token,
     generate_studio_3d, get_me, get_thread_messages, list_changes, list_models, list_players,
     list_servers, list_threads, mint_session_token, rollback_change, scan_server,
-    send_chat_message, ApiError, ChangeActionResponse, ChatMessageDto, ChatResponse, ChatThread,
-    CreatedServer, MeResponse, ModelOption, ModelsResponse, RemoteChange, RemotePlayer,
-    RemoteServer, ScanServerResponse, StudioGenerateResponse,
+    send_chat_message, stream_chat_message, ApiError, ChangeActionResponse, ChatMessageDto,
+    ChatResponse, ChatStreamEvent, ChatThread, CreatedServer, MeResponse, ModelOption,
+    ModelsResponse, RemoteChange, RemotePlayer, RemoteServer, ScanServerResponse,
+    StudioGenerateResponse,
 };
 pub use cloud::{CloudJobKind, CloudJobRequest, CloudJobStatus, ComputeTarget};
 pub use config::{load_config, save_config, NoxesConfig, DEFAULT_ORCHESTRATOR_URL, DEFAULT_WEB_URL};

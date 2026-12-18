@@ -3,6 +3,7 @@
 //! Uses the user's Clerk JWT (`Authorization: Bearer <auth_token>`) separately
 //! from the WS agent device pairing token (`session_token`).
 
+use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -111,6 +112,36 @@ pub struct ChatResponse {
     pub response: String,
     #[serde(default)]
     pub tools_used: Vec<String>,
+}
+
+#[derive(Debug, Clone)]
+pub enum ChatStreamEvent {
+    Resolved {
+        server_id: String,
+        thread_id: String,
+    },
+    Status(String),
+    Thinking(String),
+    ToolPreparing(String),
+    ToolStart {
+        name: String,
+        detail: String,
+    },
+    ToolResult {
+        name: String,
+        ok: bool,
+        summary: String,
+    },
+    Text(String),
+    Done {
+        thread_id: String,
+        response: String,
+        tools_used: Vec<String>,
+    },
+    Error {
+        status: Option<u16>,
+        message: String,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -450,6 +481,196 @@ pub async fn send_chat_message(
         .await
         .map_err(net_err)?;
     check_response(res).await
+}
+
+pub async fn stream_chat_message(
+    base_url: &str,
+    token: &str,
+    thread_id: &str,
+    message: &str,
+    model: Option<&str>,
+    tx: &tokio::sync::mpsc::UnboundedSender<ChatStreamEvent>,
+) -> Result<(), ApiError> {
+    let base = normalize_api_base(base_url)?;
+    let client = reqwest::Client::builder()
+        .connect_timeout(Duration::from_secs(20))
+        .read_timeout(Duration::from_secs(90))
+        .build()
+        .map_err(|e| ApiError {
+            status: None,
+            message: format!("HTTP client error: {e}"),
+        })?;
+
+    let res = client
+        .post(format!("{base}/api/threads/{thread_id}/chat/stream"))
+        .bearer_auth(token.trim())
+        .json(&ChatBody { message, model })
+        .send()
+        .await
+        .map_err(net_err)?;
+
+    let status = res.status();
+    if !status.is_success() {
+        let code = status.as_u16();
+        let body = res.text().await.unwrap_or_default();
+        let detail = serde_json::from_str::<serde_json::Value>(&body)
+            .ok()
+            .and_then(|v| {
+                v.get("error")
+                    .or_else(|| v.get("message"))
+                    .and_then(|x| x.as_str())
+                    .map(|s| s.to_string())
+            })
+            .unwrap_or_else(|| {
+                if body.trim().is_empty() {
+                    status.canonical_reason().unwrap_or("Request failed").to_string()
+                } else {
+                    body.chars().take(240).collect()
+                }
+            });
+        let message = match code {
+            401 => "Your session expired or was rejected (401). Sign in again under Account.".into(),
+            402 => format!("Monthly usage limit reached (402): {detail}"),
+            _ => format!("Cloud API error ({code}): {detail}"),
+        };
+        return Err(ApiError {
+            status: Some(code),
+            message,
+        });
+    }
+
+    let mut stream = res.bytes_stream();
+    let mut buf = String::new();
+    let mut got_done = false;
+    let mut acc_text = String::new();
+    let mut acc_tools: Vec<String> = Vec::new();
+
+    while let Some(chunk_res) = stream.next().await {
+        let chunk = chunk_res.map_err(net_err)?;
+        let text = String::from_utf8_lossy(&chunk).replace("\r\n", "\n");
+        buf.push_str(&text);
+
+        while let Some(pos) = buf.find("\n\n") {
+            let block = buf[..pos].to_string();
+            buf.drain(..pos + 2);
+
+            let mut ev_name = String::new();
+            let mut data_lines = Vec::new();
+            for line in block.lines() {
+                if line.starts_with(':') || line.trim().is_empty() {
+                    continue;
+                }
+                if let Some(v) = line.strip_prefix("event:") {
+                    ev_name = v.trim().to_string();
+                } else if let Some(v) = line.strip_prefix("data:") {
+                    data_lines.push(v.trim_start());
+                }
+            }
+            if data_lines.is_empty() {
+                continue;
+            }
+            let payload_str = data_lines.join("\n");
+            let Ok(v) = serde_json::from_str::<serde_json::Value>(&payload_str) else {
+                continue;
+            };
+            match ev_name.as_str() {
+                "status" => {
+                    if let Some(m) = v.get("message").and_then(|x| x.as_str()) {
+                        let _ = tx.send(ChatStreamEvent::Status(m.to_string()));
+                    }
+                }
+                "thinking" => {
+                    if let Some(c) = v.get("content").and_then(|x| x.as_str()) {
+                        let _ = tx.send(ChatStreamEvent::Thinking(c.to_string()));
+                    }
+                }
+                "tool_preparing" => {
+                    if let Some(n) = v.get("name").and_then(|x| x.as_str()) {
+                        let _ = tx.send(ChatStreamEvent::ToolPreparing(n.to_string()));
+                    }
+                }
+                "tool_start" => {
+                    if let Some(n) = v.get("name").and_then(|x| x.as_str()) {
+                        if !acc_tools.iter().any(|t| t == n) {
+                            acc_tools.push(n.to_string());
+                        }
+                        let detail = v.get("detail").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                        let _ = tx.send(ChatStreamEvent::ToolStart {
+                            name: n.to_string(),
+                            detail,
+                        });
+                    }
+                }
+                "tool_result" => {
+                    if let Some(n) = v.get("name").and_then(|x| x.as_str()) {
+                        let ok = v.get("ok").and_then(|x| x.as_bool()).unwrap_or(true);
+                        let summary = v.get("summary").and_then(|x| x.as_str()).unwrap_or("").to_string();
+                        let _ = tx.send(ChatStreamEvent::ToolResult {
+                            name: n.to_string(),
+                            ok,
+                            summary,
+                        });
+                    }
+                }
+                "text" => {
+                    if let Some(c) = v.get("content").and_then(|x| x.as_str()) {
+                        acc_text.push_str(c);
+                        let _ = tx.send(ChatStreamEvent::Text(c.to_string()));
+                    }
+                }
+                "error" => {
+                    let msg = v
+                        .get("message")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or("Cloud error")
+                        .to_string();
+                    let _ = tx.send(ChatStreamEvent::Error { status: None, message: msg });
+                    got_done = true;
+                }
+                "done" => {
+                    got_done = true;
+                    let response = v
+                        .get("response")
+                        .and_then(|x| x.as_str())
+                        .map(|s| s.to_string())
+                        .unwrap_or_else(|| acc_text.clone());
+                    let tools_used = v
+                        .get("toolsUsed")
+                        .and_then(|x| x.as_array())
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|i| i.as_str().map(|s| s.to_string()))
+                                .collect::<Vec<_>>()
+                        })
+                        .unwrap_or_else(|| acc_tools.clone());
+                    let tid = v
+                        .get("threadId")
+                        .and_then(|x| x.as_str())
+                        .unwrap_or(thread_id)
+                        .to_string();
+                    let _ = tx.send(ChatStreamEvent::Done {
+                        thread_id: tid,
+                        response,
+                        tools_used,
+                    });
+                }
+                _ => {}
+            }
+        }
+    }
+
+    if !got_done {
+        let _ = tx.send(ChatStreamEvent::Done {
+            thread_id: thread_id.to_string(),
+            response: if acc_text.is_empty() {
+                "Stream finished without a response.".into()
+            } else {
+                acc_text
+            },
+            tools_used: acc_tools,
+        });
+    }
+    Ok(())
 }
 
 pub async fn apply_change(

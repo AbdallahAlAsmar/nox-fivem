@@ -186,13 +186,48 @@ async function recheckConversationCap(context: ChatContext): Promise<void> {
   }
 }
 
+function summarizeToolArgs(toolName: string, args: any): string {
+  if (!args || typeof args !== 'object') return '';
+  if (typeof args.path === 'string' && args.path) return args.path;
+  if (typeof args.resourceName === 'string' && args.resourceName) return args.resourceName;
+  if (typeof args.assetName === 'string' && args.assetName) return args.assetName;
+  if (Array.isArray(args.files)) return `${args.files.length} file(s)`;
+  if (Array.isArray(args.dependencies)) return args.dependencies.join(', ');
+  if (typeof args.category === 'string') return args.category;
+  if (typeof args.prompt === 'string') return args.prompt.slice(0, 60);
+  return toolName;
+}
+
+function summarizeToolResult(result: any): { ok: boolean; summary: string } {
+  if (!result || typeof result !== 'object') return { ok: true, summary: 'done' };
+  if (typeof result.error === 'string' && result.error) {
+    return { ok: false, summary: result.error.slice(0, 120) };
+  }
+  if (result.status === 'staged') {
+    return { ok: true, summary: `staged ${result.path || ''}`.trim() };
+  }
+  if (result.status === 'needs_fix') {
+    return { ok: false, summary: result.message || 'needs fix' };
+  }
+  if (typeof result.summary === 'string' && result.summary) {
+    return { ok: result.passed !== false, summary: result.summary.slice(0, 120) };
+  }
+  if (typeof result.path === 'string' && typeof result.size === 'number') {
+    return { ok: true, summary: `${result.path} (${Math.ceil(result.size / 1024)} KB)` };
+  }
+  if (Array.isArray(result.entries)) {
+    return { ok: true, summary: `${result.entries.length} entries` };
+  }
+  return { ok: result.passed !== false, summary: 'done' };
+}
+
 export async function handleChatMessage(
   gateway: AgentGateway,
   serverId: string,
   threadId: string,
   userId: string,
   userMessage: string,
-  onStream: (chunk: { type: string; content: string; skillUsed?: string; name?: string }) => void,
+  onStream: (chunk: { type: string; content: string; skillUsed?: string; name?: string; ok?: boolean }) => void,
   selectedSkills?: string[],
   modelOverride?: string,
 ): Promise<void> {
@@ -262,12 +297,17 @@ export async function handleChatMessage(
       let cycleDetected = false;
 
       for await (const chunk of streamChat(context, currentTurnMessages)) {
-        if (chunk.type === 'text') {
+        if (chunk.type === 'thinking') {
+          onStream({ type: 'thinking', content: chunk.content });
+        } else if (chunk.type === 'tool_delta') {
+          onStream({ type: 'tool_preparing', content: '', name: (chunk as any).toolName });
+        } else if (chunk.type === 'text') {
           assistantContent += chunk.content;
           onStream({ type: 'text', content: chunk.content, skillUsed: chunk.skillUsed });
         } else if (chunk.type === 'tool_use') {
           hasToolCalls = true;
-          onStream({ type: 'tool_use', content: '', name: chunk.toolName });
+          const argSummary = summarizeToolArgs(chunk.toolName!, chunk.toolArgs);
+          onStream({ type: 'tool_start', content: argSummary, name: chunk.toolName });
           const isCloudTool = CLOUD_TOOLS.has(chunk.toolName ?? '');
           if (!isCloudTool && !isAgentConnected) {
             onStream({ type: 'error', content: `Agent is not connected for server ${serverId}. Pair your server first to enable file operations.` });
@@ -293,7 +333,8 @@ export async function handleChatMessage(
             };
           }
           toolCalls.push({ id: chunk.toolId || crypto.randomUUID(), name: chunk.toolName, arguments: chunk.toolArgs, result });
-          onStream({ type: 'tool_result', content: JSON.stringify(result) });
+          const resMeta = summarizeToolResult(result);
+          onStream({ type: 'tool_result', content: resMeta.summary, name: chunk.toolName, ok: resMeta.ok });
 
           // Cycle detection: stop early if the self-healing loop repeats the exact same failing verification signature.
           const sig =
@@ -330,14 +371,14 @@ export async function handleChatMessage(
           toolCalls,
           model: chatModel(),
         },
-      });
+      }).catch(() => {});
 
       if (cycleDetected) {
         const stopMsg = 'Stopped self-healing loop because verification failed with the same error twice in a row. Review the diagnostics above before retrying.';
         onStream({ type: 'text', content: `\n\n${stopMsg}` });
         await prisma.chatMessage.create({
           data: { threadId, role: 'assistant', content: stopMsg, model: chatModel() },
-        });
+        }).catch(() => {});
         break;
       }
 
@@ -609,8 +650,15 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
     case 'read_remote_file': {
       const safe = toolPath(args.path);
       if (!safe) return { error: `Unsafe path rejected: ${args.path}`, toolName, status: 'rejected' };
-      // Add reasonable size limit for file reads (100KB)
-      return gateway.sendCommand(serverId, 'fs.read', { path: safe, maxBytes: 102400 }, 30000);
+      const fileRes = await gateway.sendCommand(serverId, 'fs.read', { path: safe, maxBytes: 102400 }, 30000);
+      if (fileRes && typeof fileRes.content === 'string' && fileRes.content.length > 32000) {
+        return {
+          ...fileRes,
+          content: fileRes.content.slice(0, 32000) + `\n... [truncated ${fileRes.content.length - 32000} chars; built/minified bundle]`,
+          truncated: true,
+        };
+      }
+      return fileRes;
     }
     case 'list_remote_directory': {
       const safe = toolPath(args.path);

@@ -378,7 +378,7 @@ export async function* streamChat(
   context: ChatContext,
   turnMessages: any[] = []
 ): AsyncGenerator<{
-  type: 'text' | 'tool_use' | 'error';
+  type: 'text' | 'thinking' | 'tool_delta' | 'tool_use' | 'error';
   content: string;
   toolName?: string;
   toolArgs?: any;
@@ -892,7 +892,11 @@ export async function* streamChat(
       const choice = chunk.choices[0];
       if (!choice) continue;
 
-      const delta = choice.delta;
+      const delta = choice.delta as any;
+      const reasoningChunk = delta?.reasoning_content ?? delta?.reasoning ?? delta?.thinking;
+      if (typeof reasoningChunk === 'string' && reasoningChunk.length > 0) {
+        yield { type: 'thinking', content: reasoningChunk };
+      }
       if (delta?.content) {
         yield { type: 'text', content: delta.content };
       }
@@ -901,8 +905,15 @@ export async function* streamChat(
         for (const tc of delta.tool_calls) {
           if (!toolCallsMap.has(tc.index)) {
             toolCallsMap.set(tc.index, { id: tc.id, name: tc.function?.name, arguments: tc.function?.arguments || '' });
+            if (tc.function?.name) {
+              yield { type: 'tool_delta', content: '', toolName: tc.function.name };
+            }
           } else {
             const existing = toolCallsMap.get(tc.index);
+            if (!existing.name && tc.function?.name) {
+              existing.name = tc.function.name;
+              yield { type: 'tool_delta', content: '', toolName: tc.function.name };
+            }
             if (tc.function?.arguments) {
               existing.arguments += tc.function.arguments;
             }

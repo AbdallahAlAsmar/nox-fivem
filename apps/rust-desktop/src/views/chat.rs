@@ -4,7 +4,7 @@
 use crate::icons::{self, Icon};
 use crate::theme;
 use crate::widgets;
-use crate::{ChatEntry, ChatRole, Message, Page};
+use crate::{ChatEntry, ChatRole, LiveToolStep, Message, Page};
 use iced::font::Weight;
 use iced::widget::image as img_widget;
 use iced::widget::{button, column, container, row, scrollable, text, text_input, Space};
@@ -37,6 +37,11 @@ pub struct ChatProps<'a> {
     pub auth_email: Option<&'a str>,
     pub cloud_server_label: Option<&'a str>,
     pub active_model: &'a str,
+    pub expanded_thinking: Option<usize>,
+    pub live_status: &'a str,
+    pub live_thinking: &'a str,
+    pub live_text: &'a str,
+    pub live_tools: &'a [LiveToolStep],
 }
 
 pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
@@ -144,24 +149,16 @@ pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
             .width(Length::Fill),
         );
     } else {
-        for entry in p.messages {
-            thread_col = thread_col.push(message_row(entry));
+        for (idx, entry) in p.messages.iter().enumerate() {
+            thread_col = thread_col.push(message_row(idx, entry, p.expanded_thinking == Some(idx)));
         }
         if p.sending {
-            thread_col = thread_col.push(
-                row![
-                    container(Space::new())
-                        .width(Length::Fixed(7.0))
-                        .height(Length::Fixed(7.0))
-                        .style(|_| theme::dot(theme::ACCENT)),
-                    text("NOXES Cloud is thinking and running tools…")
-                        .size(12)
-                        .font(theme::mono(Weight::Normal))
-                        .color(theme::TEXT_SECONDARY),
-                ]
-                .spacing(8)
-                .align_y(Alignment::Center),
-            );
+            thread_col = thread_col.push(live_streaming_card(
+                p.live_status,
+                p.live_thinking,
+                p.live_text,
+                p.live_tools,
+            ));
         }
     }
 
@@ -275,7 +272,143 @@ pub fn view<'a>(p: ChatProps<'a>) -> Element<'a, Message> {
     .into()
 }
 
-fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
+fn render_tool_steps_panel<'a>(steps: &'a [LiveToolStep]) -> Element<'a, Message> {
+    let mut col = column![].spacing(5).width(Length::Fill);
+    for step in steps {
+        let dot_col = if !step.done {
+            theme::ACCENT
+        } else if step.ok {
+            theme::SUCCESS
+        } else {
+            theme::DANGER
+        };
+        let state_txt = if !step.done {
+            "running"
+        } else if step.ok {
+            "done"
+        } else {
+            "failed"
+        };
+        let detail = if !step.summary.is_empty() {
+            step.summary.as_str()
+        } else {
+            step.detail.as_str()
+        };
+        let mut r = row![
+            container(Space::new())
+                .width(Length::Fixed(6.0))
+                .height(Length::Fixed(6.0))
+                .style(move |_| theme::dot(dot_col)),
+            text(step.name.clone())
+                .size(11)
+                .font(theme::mono(Weight::Medium))
+                .color(theme::TEXT),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center);
+        if !detail.is_empty() {
+            let short_detail: String = detail.chars().take(78).collect();
+            r = r.push(
+                text(short_detail)
+                    .size(11)
+                    .font(theme::mono(Weight::Normal))
+                    .color(theme::TEXT_MUTED),
+            );
+        }
+        r = r
+            .push(Space::new().width(Length::Fill))
+            .push(widgets::mono_tag(state_txt.to_string(), dot_col));
+        col = col.push(r);
+    }
+    container(col)
+        .padding([8, 10])
+        .width(Length::Fill)
+        .style(|_| theme::card(theme::CANVAS, 6.0))
+        .into()
+}
+
+fn live_streaming_card<'a>(
+    status: &'a str,
+    thinking: &'a str,
+    live_text: &'a str,
+    tools: &'a [LiveToolStep],
+) -> Element<'a, Message> {
+    let hdr_label = if status.trim().is_empty() {
+        "Working…"
+    } else {
+        status
+    };
+    let mut col = column![
+        row![
+            container(Space::new())
+                .width(Length::Fixed(7.0))
+                .height(Length::Fixed(7.0))
+                .style(|_| theme::dot(theme::ACCENT)),
+            text("NOXES Cloud")
+                .size(11)
+                .font(theme::mono(Weight::Medium))
+                .color(theme::TEXT_SECONDARY),
+            Space::new().width(Length::Fill),
+            text(hdr_label.to_string())
+                .size(11)
+                .font(theme::mono(Weight::Normal))
+                .color(theme::ACCENT),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    ]
+    .spacing(10)
+    .width(Length::Fill);
+
+    if !tools.is_empty() {
+        col = col.push(render_tool_steps_panel(tools));
+    }
+
+    if !thinking.trim().is_empty() {
+        let total_chars = thinking.chars().count();
+        let tail: String = if total_chars > 520 {
+            format!(
+                "…{}",
+                thinking
+                    .chars()
+                    .skip(total_chars - 520)
+                    .collect::<String>()
+            )
+        } else {
+            thinking.to_string()
+        };
+        col = col.push(
+            container(
+                column![
+                    text("THINKING")
+                        .size(10)
+                        .font(theme::mono(Weight::Medium))
+                        .color(theme::TEXT_MUTED),
+                    text(tail)
+                        .size(12)
+                        .font(theme::mono(Weight::Normal))
+                        .color(theme::TEXT_SECONDARY),
+                ]
+                .spacing(5),
+            )
+            .padding([8, 12])
+            .width(Length::Fill)
+            .style(|_| theme::card(theme::CANVAS, 6.0)),
+        );
+    }
+
+    if !live_text.trim().is_empty() {
+        col = col.push(render_markdown_body(live_text));
+    }
+
+    container(col)
+        .padding([14, 18])
+        .width(Length::Fill)
+        .style(|_| theme::card(theme::SURFACE, 8.0))
+        .into()
+}
+
+fn message_row<'a>(idx: usize, entry: &'a ChatEntry, show_thinking: bool) -> Element<'a, Message> {
     match entry.role {
         ChatRole::User => row![
             Space::new().width(Length::FillPortion(2)),
@@ -320,6 +453,24 @@ fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
                 )
             });
 
+            if !entry.thinking.trim().is_empty() {
+                hdr = hdr.push(
+                    button(
+                        text(if show_thinking {
+                            "Hide thinking"
+                        } else {
+                            "Thinking"
+                        })
+                        .size(10)
+                        .font(theme::mono(Weight::Normal))
+                        .color(theme::TEXT_MUTED),
+                    )
+                    .on_press(Message::ToggleEntryThinking(idx))
+                    .padding([3, 8])
+                    .style(|_, s| theme::btn_chip(s)),
+                );
+            }
+
             if staged_edit || built_3d {
                 hdr = hdr.push(Space::new().width(Length::Fill));
                 if built_3d {
@@ -352,7 +503,30 @@ fn message_row<'a>(entry: &'a ChatEntry) -> Element<'a, Message> {
 
             let mut msg_col = column![hdr].spacing(10).width(Length::Fill);
 
-            if !entry.tools.is_empty() {
+            if show_thinking && !entry.thinking.trim().is_empty() {
+                msg_col = msg_col.push(
+                    container(
+                        column![
+                            text("THINKING")
+                                .size(10)
+                                .font(theme::mono(Weight::Medium))
+                                .color(theme::TEXT_MUTED),
+                            text(entry.thinking.clone())
+                                .size(12)
+                                .font(theme::mono(Weight::Normal))
+                                .color(theme::TEXT_SECONDARY),
+                        ]
+                        .spacing(5),
+                    )
+                    .padding([8, 12])
+                    .width(Length::Fill)
+                    .style(|_| theme::card(theme::CANVAS, 6.0)),
+                );
+            }
+
+            if !entry.tool_steps.is_empty() {
+                msg_col = msg_col.push(render_tool_steps_panel(&entry.tool_steps));
+            } else if !entry.tools.is_empty() {
                 let chips = entry.tools.iter().fold(row![].spacing(6), |r, t| {
                     r.push(
                         container(
