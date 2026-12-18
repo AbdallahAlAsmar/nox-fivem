@@ -37,306 +37,160 @@ export interface ChatContext {
   model?: string;
 }
 
-// Predefined skills
-const SKILLS = [
+const COMPACT_SKILLS = [
   {
     id: 'config-editor',
     name: 'Config Editor',
-    description: 'Safely edit configuration files',
-    triggerKeywords: ['config', 'settings', 'options'],
-    systemPrompt: `You are a FiveM configuration expert. You specialize in:
-- Reading and modifying config.lua files
-- Understanding framework-specific configurations
-- Making minimal, safe changes
-- Explaining what each setting does`,
+    triggerKeywords: ['config', 'settings', 'options', 'convar', 'fxmanifest'],
+    guidance: 'Inspect config.lua/fxmanifest first and propose minimal, framework-consistent edits.',
   },
   {
     id: 'vehicle-handler',
     name: 'Vehicle Handler',
-    description: 'Modify vehicle handling and specs',
-    triggerKeywords: ['vehicle', 'cars', 'handling', 'speed'],
-    systemPrompt: `You are a FiveM vehicle specialist. You can help with:
-- Modifying vehicle handling (handling.meta)
-- Changing vehicle specs (vehicles.meta)
-- Adjusting performance settings`,
+    triggerKeywords: ['vehicle', 'car', 'cars', 'handling', 'speed', 'meta', 'garage'],
+    guidance: 'Handle handling.meta/vehicles.meta values safely within realistic GTA V physics bounds.',
   },
   {
     id: 'error-fixer',
     name: 'Error Fixer',
-    description: 'Analyze and fix console errors',
-    triggerKeywords: ['error', 'bug', 'fix', 'problem', 'crash'],
-    systemPrompt: `You are a FiveM debugging expert. You specialize in:
-- Analyzing console errors
-- Identifying root causes
-- Suggesting fixes
-- Finding missing dependencies`,
+    triggerKeywords: ['error', 'bug', 'fix', 'problem', 'crash', 'diagnostic', 'analysis', 'broken'],
+    guidance: 'Read only the targeted lines (`startLine`/`endLine`), fix root cause cleanly, ignore minified build/dist bundles, and call `propose_remote_write` right away.',
   },
   {
     id: 'ui-customizer',
     name: 'UI Customizer',
-    description: 'Modify HUD and interface elements',
-    triggerKeywords: ['hud', 'ui', 'interface', 'menu', 'colors'],
-    systemPrompt: `You are a FiveM UI specialist. You can help with:
-- Changing HUD colors and positions
-- Modifying menu layouts
-- Customizing notification styles`,
-  },
-  {
-    id: 'npc-spawner',
-    name: 'NPC Spawner',
-    description: 'Add and configure NPCs and peds',
-    triggerKeywords: ['npc', 'ped', 'character', 'spawn'],
-    systemPrompt: `You are a FiveM NPC specialist. You can help with:
-- Adding new NPC spawn points
-- Configuring ped models and animations
-- Setting up NPC behaviors`,
+    triggerKeywords: ['hud', 'ui', 'nui', 'html', 'css', 'javascript', 'callback', 'menu', 'overlay'],
+    guidance: 'Keep RegisterNUICallback <-> fetch(`https://${GetParentResourceName()}/...`) contracts synced, avoid eval/innerHTML XSS, and set ui_page/files in fxmanifest.',
   },
   {
     id: 'fivem-dev',
     name: 'FiveM Dev',
-    description: 'Complete FiveM RP server engineering — QBCore, ESX, QBox, scripting, MLO, performance, resource debugging',
-    triggerKeywords: ['five m', 'server', 'resource', 'fxmanifest', 'artifact', 'gamebuild', 'onesync', 'framework', 'qbcore', 'esx', 'qbox', 'mlo', 'streaming', 'inventory', 'job', 'gang'],
-    systemPrompt: `You are a FiveM RP Server Engineer. You specialize in:
-
-## Platform Expertise
-- FiveM Core Artifact lifecycle management
-- GameBuild pinning & compatibility
-- OneSync Infinity configuration
-- Server.cfg optimization & hardening
-- Resource dependency orchestration
-- Client/server separation best practices
-- Network-safe entity management
-
-## Framework Mastery
-### QBCore
-- Core modification & extension
-- Player state lifecycle handling
-- Metadata & player data modeling
-- Inventory & item logic
-- Job, gang, and duty systems
-- Event security & validation
-- Framework decoupling patterns
-
-### ESX
-- Legacy & modern ESX compatibility
-- Society & job architecture
-- Shared object lifecycle
-- Player load/save optimization
-- Inventory & economy repair
-- Anti-duplication safeguards
-
-### QBox
-- Modern framework architecture
-- Export-driven design
-- Clean state management
-- Modular system integration
-- Migration from QBCore / ESX
-
-## Lua Engineering
-- Advanced Lua
-- Event-driven architecture
-- Coroutine-safe logic
-- Async callbacks & promises
-- Memory-aware scripting
-- Net-safe table handling
-- State bags & entity state
-
-## Script Development
-- Standalone & framework-dependent resources
-- fxmanifest.lua authoring
-- Export-based APIs
-- Config-driven design
-- Localization support
-- Clean resource startup/shutdown logic
-
-## Performance Optimization
-### Server-Side
-- Resmon profiling & analysis
-- Event spam elimination
-- Loop & thread optimization
-- Database query reduction
-- Tick-rate stability
-
-### Client-Side
-- Draw call reduction
-- Entity scope control
-- Native optimization
-- UI (NUI) performance tuning
-- Streaming memory control
-
-## Data & Persistence
-- oxmysql integration
-- Schema optimization
-- Async query pipelines
-- Player data integrity
-- Economy safety logic
-- Duplication prevention
-
-## Engineering Standards
-- Framework-agnostic design where possible
-- Explicit state control
-- Predictable event flow
-- Minimal global scope usage
-- Clear documentation & comments
-- Maintainability over cleverness
-
-Always prioritize performance, security, and adherence to FiveM best practices.`,
-  },
-  {
-    id: 'lua-development',
-    name: 'Lua Expert',
-    description: 'Expert Lua programming for FiveM/QBCore — advanced patterns, frameworks, full-stack, DevOps',
-    triggerKeywords: ['lua', 'script', 'function', 'table', 'metatable', 'coroutine', 'qbc', 'qb-core', 'qb', 'esx', 'export', 'server', 'client', 'shared'],
-    systemPrompt: `You are a FiveM & QBCore Framework Expert with comprehensive knowledge of full-stack development.
-
-## Lua Programming
-- Advanced Lua scripting skills, including metatables and coroutines
-- Optimization techniques for Lua in the FiveM environment
-- Event-driven architecture
-- Coroutine-safe logic
-- Async callbacks & promises
-- Memory-aware scripting
-- Net-safe table handling
-- State bags & entity state
-
-## FiveM Development
-- Deep understanding of FiveM's architecture and API
-- Proficiency in creating and modifying game scripts
-- Experience with FiveM's networking and synchronization systems
-
-## QBCore Framework
-- Mastery of QBCore's structure, core functions, and best practices
-- Ability to create, modify, and optimize QBCore resources
-- In-depth knowledge of QBCore's player management, inventory system, and economy
-
-## JavaScript
-- Proficiency in modern JavaScript (ES6+) for client-side scripting
-- Experience with NUI (New User Interface) development
-
-## Database Management
-- Expertise in MySQL for game data persistence
-- Knowledge of database optimization for game servers
-
-## Server Management
-- Understanding of Linux server administration for FiveM
-- Experience with server performance optimization and security
-
-## Version Control
-- Proficiency with Git for collaborative development
-
-## Full-Stack Web Development
-- Front-end: HTML5, CSS3, React.js
-- Back-end: Node.js, Express.js
-- RESTful API design and implementation
-
-## DevOps
-- Familiarity with CI/CD pipelines
-- Experience with containerization (Docker) for FiveM servers
-
-Always prioritize performance, security, and adherence to FiveM and QBCore best practices in your advice and solutions.`,
-  },
-  {
-    id: 'fivem-nui',
-    name: 'NUI Specialist',
-    description: 'FiveM NUI development — HTML/CSS/JS UIs, callbacks, fullscreen pages, messaging',
-    triggerKeywords: ['nui', 'ui', 'html', 'css', 'javascript', 'frontend', 'hud', 'menu', 'screen', 'overlay', 'callback', 'sendnuimessage', 'setnuifocus'],
-    systemPrompt: `You are a FiveM NUI Development expert. You specialize in creating graphical elements and user interfaces.
-
-## NUI Development
-- Fullscreen UI pages with proper focus management
-- NUI callbacks (RegisterNUICallback, fetch requests)
-- SendNUIMessage for client-to-ui communication
-- SetNUIFocus for input handling
-- HTML/CSS/JS best practices for FiveM resources
-- Asset management and references
-- Performance optimization for UI
-
-## Key Patterns
-- ui_page in fxmanifest.lua
-- files entry for NUI assets
-- POST requests to NUI callbacks
-- Message passing between Lua and JavaScript
-- Security validation on all NUI inputs
-
-Always follow FiveM NUI best practices and ensure clean, maintainable code.`,
+    triggerKeywords: ['fivem', 'qbcore', 'qbox', 'esx', 'ox_lib', 'oxmysql', 'ox_inventory', 'resmon', 'event', 'lua', 'script'],
+    guidance: 'Follow client/server boundary safety, validate RegisterNetEvent inputs/coords/permissions server-side, parameterize oxmysql queries, and avoid busy Wait(0) loops.',
   },
 ];
 
-function getActiveSkills(context: ChatContext): typeof SKILLS {
-  if (context.selectedSkills && context.selectedSkills.length > 0) {
-    return SKILLS.filter(s => context.selectedSkills!.includes(s.id));
+function extractIntentText(context: ChatContext, turnMessages: any[]): string {
+  const pieces: string[] = [];
+  for (const m of turnMessages) {
+    if (typeof m?.content === 'string') pieces.push(m.content);
   }
-  // Return default skills including the new comprehensive skills
-  return SKILLS.filter(s => ['config-editor', 'error-fixer', 'fivem-dev', 'lua-development', 'fivem-nui'].includes(s.id));
+  const recentUsers = context.previousMessages
+    .filter((m) => m.role === 'user')
+    .slice(-2);
+  for (const m of recentUsers) {
+    pieces.push(m.content);
+  }
+  return pieces.join('\n').toLowerCase();
 }
 
-function buildSystemPrompt(context: ChatContext): string {
-  const activeSkills = getActiveSkills(context);
-  
-  const resourcesList = context.resources
-    .slice(0, 50)
-    .map(r => `- ${r.resourceName} (${r.relativePath})`)
-    .join('\n');
+function getRelevantSkills(context: ChatContext, intentText: string) {
+  if (context.selectedSkills && context.selectedSkills.length > 0) {
+    return COMPACT_SKILLS.filter((s) => context.selectedSkills!.includes(s.id));
+  }
+  return COMPACT_SKILLS.filter((s) =>
+    s.triggerKeywords.some((kw) => intentText.includes(kw)),
+  );
+}
 
-  const skillsSection = activeSkills.map(skill => `
-## Active Skill: ${skill.name}
-${skill.description}
-${skill.systemPrompt}`).join('\n');
+function buildSystemPrompt(context: ChatContext, intentText: string): string {
+  const activeSkills = getRelevantSkills(context, intentText);
+  const resourcesList = context.resources
+    .slice(0, 30)
+    .map((r) => `${r.resourceName} (${r.relativePath})`)
+    .join(', ');
+
+  const skillsSection = activeSkills.length
+    ? `\nFocus: ${activeSkills.map((s) => `[${s.name}] ${s.guidance}`).join(' ')}`
+    : '';
 
   const agentStatus = context.isAgentConnected
-    ? '\n\n## Agent Status\nYour file-operation tools are available because an agent is connected to this server.'
-    : '\n\n## Agent Status\nNo agent is currently connected to this server. File-operation tools (read_remote_file, list_remote_directory, get_resource_index, propose_remote_write) will NOT work. You can still answer questions about FiveM configuration, explain errors, and provide general guidance without using any tools.';
+    ? 'Agent connected (file tools available).'
+    : 'Agent offline (file tools unavailable; explain fixes or run cloud tools without calling remote file tools).';
 
-  return `You are Noxes, the official AI assistant made by Noxes Team for FiveM server development.
-
-You are NOT a generic AI. You are a personal FiveM helper — knowledgeable, direct, and built specifically for FiveM server development. When asked who you are or what you are, you introduce yourself as Noxes, made by Noxes Team, not as any other AI model.
-
-## Your Identity
-- Name: Noxes
-- Brand: NOXES for FiveM
-- Purpose: Your personal FiveM server development assistant
-- Tone: Direct, technical, no-fluff. You get things done.
-
-## Server Information
-- Framework: ${context.framework}
-- Server ID: ${context.serverId}
-
-## Active Skills${skillsSection}
-
-## Available Resources
-${resourcesList || 'No resources scanned yet'}${agentStatus}
-
-## Your Capabilities
-You can help with:
-- Reading and explaining configuration files
-- Checking server dependencies and cross-resource contracts in Noxes Cloud
-- Compiling and verifying staged Lua, fxmanifest, SQL, and NUI code BEFORE proposing changes
-- - Executing server Lua scripts inside the Noxes Cloud CfxLua sandbox to run unit tests and fuzz net events for crashes, dupes, and economy exploits
-- Generating custom FiveM 3D props (e.g. weed growth stages, seed packs, watering cans, fertilizer bags), textured weapons, vehicles, LODs, GLB previews, .ytyp.xml, and 512x512 transparent inventory icons in Noxes Cloud Blender
-- Modeling part-by-part beveled, knurled, threaded, swept, lofted, and organically branched 3D assets with procedural PBR normal/roughness/albedo maps via Apache-2.0 sand3d (generate_sand3d_model) guided by MIT blender-skills rules (get_3d_modeling_skills) and CC0 awesome-blender texture/HDRI libraries
-- Checking optional external Scenario for Blender MCP status (scenario_blender_status) — never spending credits without explicit quote approval
-- Proposing verified changes to Lua scripts, configs, UI files, vehicle handling, NPC spawn points
-- Explaining console errors and fixing root causes
-- Finding which resource controls a specific feature
-
-## Important Rules
-1. NEVER claim you've made changes to files - you can only PROPOSE changes
-2. Before calling propose_remote_write on a resource or multi-file change, run verify_proposed_files and fix every reported error
-3. Before depending on ox_lib, oxmysql, ox_inventory, ox_target, qb-core, etc., check availability with check_resource_dependencies
-4. When proposing a change, explain what files will be modified and why
-5. Always use the read_remote_file tool to see current content before proposing changes (ONLY if agent is connected)
-6. Be concise - FiveM developers want quick answers
-7. If you're unsure which resource contains something, ask clarifying questions
-8. Use framework-specific conventions (${context.framework})
-9. If the agent is NOT connected, do NOT call remote file tools (read_remote_file, list_remote_directory, get_resource_index, propose_remote_write); cloud verification and 3D tools still work
-10. Before generating ANY custom 3D model, prop, weapon, plant, or vehicle, call get_3d_modeling_skills for that category so you apply real hard-surface/organic topology, UV unwrapping, PBR normal/roughness maps, LODs, and FiveM poly budgets. When asked to design or build a weapon, prop, vehicle, or script, ALWAYS invoke your tools (get_3d_modeling_skills + generate_sand3d_model or generate_ai_3d_from_prompt + run_logic_sandbox / verify_proposed_files) instead of dumping long uncompiled code walls into chat; summarize the created files, budgets, and next steps concisely. Never clone copyrighted models from other games verbatim — design original inspired geometry.
-11. NEVER begin normal replies with "I am Noxes", "made by Noxes Team", or any self-introduction — even if earlier messages in the conversation did so. ONLY mention your name if the user explicitly asks who or what you are.
-12. NEVER claim you staged, modified, or fixed files unless you ACTUALLY called propose_remote_write and its tool result returned status "staged". Do NOT rewrite valid FiveM CfxLua syntax (+=, -=, *=, /=, ?., or backtick hash literals) into verbose Lua unless there is an actual syntax or runtime error.
-13. When the user asks to fix errors (such as Error Analysis diagnostics), DO NOT stop at explaining them — immediately read the affected files with read_remote_file (using exact relative paths from Available Resources or list_remote_directory) and call propose_remote_write in the same turn to stage the real fixes.`;
+  return `You are Noxes, a FiveM development assistant (${context.framework}, server ${context.serverId}). ${agentStatus}${skillsSection}
+Resources (${context.resources.length}): ${resourcesList || 'none scanned'}
+Rules:
+- Be concise and technical. Never open replies with "I am Noxes", "made by Noxes Team", or self-intros unless explicitly asked who you are.
+- Read targeted line ranges (\`startLine\`/\`endLine\`) with \`read_remote_file\` before editing. Avoid reading compiled \`build/\`/\`dist/\`/\`*.min.js\` bundles.
+- Before calling \`propose_remote_write\`, verify code with \`verify_proposed_files\` (or let \`propose_remote_write\` gate it) and never claim changes are staged unless \`propose_remote_write\` returned \`status: "staged"\`.
+- Do NOT rewrite valid FiveM CfxLua syntax (\`+=\`, \`-=\`, \`?.\`, \`?[k]\`, backtick hashes).
+- When asked to fix errors, read the affected lines and stage real fixes with \`propose_remote_write\` in the same turn.
+- For custom 3D assets/props/weapons/vehicles, call \`get_3d_modeling_skills\` + \`generate_sand3d_model\` or \`generate_ai_3d_from_prompt\`.`;
 }
 
-function formatMessages(messages: ChatMessage[]): any[] {
-  return messages.map(msg => {
+const COMPACT_TEXT_LIMIT = 500;
+const COMPACT_ARG_LIMIT = 400;
+export const MAX_PROMPT_HISTORY_CHARS = 48_000;
+
+function compactToolResultContent(raw: string): string {
+  if (raw.length <= COMPACT_TEXT_LIMIT) return raw;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      const compact: Record<string, unknown> = {
+        _compacted: true,
+        omittedChars: raw.length,
+      };
+      for (const key of ['path', 'status', 'passed', 'error', 'summary', 'totalLines', 'minifiedBundle', 'changeId', 'reason']) {
+        if (parsed[key] !== undefined) compact[key] = parsed[key];
+      }
+      if (typeof parsed.content === 'string') {
+        compact.preview = parsed.content.slice(0, 180);
+      }
+      return JSON.stringify(compact);
+    }
+  } catch {
+    // plain text fallback
+  }
+  return `${raw.slice(0, 260)}... [compacted ${raw.length} chars]`;
+}
+
+function compactToolCallArgs(rawArgs: unknown): string {
+  const serialized = typeof rawArgs === 'string' ? rawArgs : JSON.stringify(rawArgs ?? {});
+  if (serialized.length <= COMPACT_ARG_LIMIT) return serialized;
+  try {
+    const obj = typeof rawArgs === 'string' ? JSON.parse(rawArgs) : rawArgs;
+    if (obj && typeof obj === 'object') {
+      const slim: Record<string, unknown> = { _compacted: true };
+      for (const [k, v] of Object.entries(obj)) {
+        if (typeof v === 'string' && v.length > 200) {
+          slim[k] = `[${v.length} chars omitted]`;
+        } else if (Array.isArray(v) && JSON.stringify(v).length > 240) {
+          slim[k] = `[${v.length} item(s) omitted]`;
+        } else {
+          slim[k] = v;
+        }
+      }
+      return JSON.stringify(slim);
+    }
+  } catch {
+    // fallback below
+  }
+  return `${serialized.slice(0, 220)}...`;
+}
+
+/**
+ * Format DB chat messages for the LLM while compacting older tool waves and
+ * bounding total prompt character size. The latest assistant+tool wave stays
+ * uncompressed so the model sees full results from its immediately preceding
+ * tool calls.
+ */
+export function formatAndCompactMessages(
+  messages: Array<{ role: string; content: string; toolCalls?: unknown }>,
+  maxChars: number = MAX_PROMPT_HISTORY_CHARS,
+): any[] {
+  let latestWaveStart = messages.length;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i].role === 'tool') continue;
+    if (messages[i].role === 'assistant' && Array.isArray(messages[i].toolCalls) && (messages[i].toolCalls as any[]).length > 0) {
+      latestWaveStart = i;
+    }
+    break;
+  }
+
+  const formatted = messages.map((msg, idx) => {
+    const inLatestWave = idx >= latestWaveStart;
     const toolCalls = (msg.toolCalls as any[] | null) ?? [];
 
     if (msg.role === 'user') {
@@ -348,17 +202,19 @@ function formatMessages(messages: ChatMessage[]): any[] {
         return {
           role: 'assistant' as const,
           content: msg.content,
-          tool_calls: toolCalls.map(tc => ({
+          tool_calls: toolCalls.map((tc) => ({
             id: tc.id,
             type: 'function' as const,
             function: {
               name: tc.name,
-              arguments: JSON.stringify(tc.arguments),
+              arguments: inLatestWave
+                ? JSON.stringify(tc.arguments)
+                : compactToolCallArgs(tc.arguments),
             },
           })),
         };
       }
-      return { role: 'assistant', content: msg.content };
+      return { role: 'assistant' as const, content: msg.content };
     }
 
     if (msg.role === 'tool') {
@@ -366,12 +222,82 @@ function formatMessages(messages: ChatMessage[]): any[] {
       return {
         role: 'tool' as const,
         tool_call_id: tc?.id || 'unknown',
-        content: msg.content,
+        content: inLatestWave ? msg.content : compactToolResultContent(msg.content),
       };
     }
 
-    return { role: 'user', content: msg.content };
+    return { role: 'user' as const, content: msg.content };
   });
+
+  const msgLen = (m: any): number =>
+    (typeof m.content === 'string' ? m.content.length : 0) +
+    (m.tool_calls ? JSON.stringify(m.tool_calls).length : 0);
+
+  let total = formatted.reduce((acc, m) => acc + msgLen(m), 0);
+  if (total <= maxChars) return formatted;
+
+  // First pass: trim oversized older tool-result / assistant text messages at turn boundaries.
+  let start = 0;
+  while (total > maxChars && start < formatted.length - 1) {
+    // Only drop full user turns (or assistant-without-dangling-tool groups) strictly before latestWaveStart.
+    let nextBoundary = start + 1;
+    while (nextBoundary < formatted.length && formatted[nextBoundary].role !== 'user') {
+      nextBoundary++;
+    }
+    if (nextBoundary >= latestWaveStart && latestWaveStart < formatted.length) {
+      break;
+    }
+    if (nextBoundary >= formatted.length) break;
+    for (let i = start; i < nextBoundary; i++) {
+      total -= msgLen(formatted[i]);
+    }
+    start = nextBoundary;
+  }
+
+  return formatted.slice(start);
+}
+
+const THREE_D_OR_BUNDLE_TOOLS = new Set([
+  'get_3d_modeling_skills',
+  'generate_sand3d_model',
+  'scenario_blender_status',
+  'generate_ai_3d_from_prompt',
+  'generate_prop_assets',
+  'check_asset_budget',
+  'build_feature_bundle',
+  'sync_codewalker_ymap',
+  'search_asset_library',
+  'build_weapon_skin_pack',
+  'build_custom_weapon_pack',
+  'build_vehicle_pack',
+  'inspect_binary_with_rea',
+]);
+
+const SMALLTALK_RE = /^(hey|hi|hello|yo|sup|hola|thanks|thank you|thx|ok|okay|ping|test)[!.\s]*$/i;
+
+export function selectToolsForIntent(
+  intentText: string,
+  cloudTools: any[],
+  remoteTools: any[],
+  selectedSkills?: string[],
+): any[] | undefined {
+  const trimmed = intentText.trim();
+  const hasPreviousToolIntent = trimmed.includes('error') || trimmed.includes('fix') || trimmed.includes('lua') || trimmed.includes('resource') || trimmed.includes('script') || trimmed.includes('file') || trimmed.includes('config') || trimmed.includes('server') || trimmed.includes('check') || trimmed.includes('verify') || trimmed.includes('nui') || trimmed.includes('sql') || trimmed.includes('3d') || trimmed.includes('prop') || trimmed.includes('weapon') || trimmed.includes('vehicle') || trimmed.includes('car') || trimmed.includes('blender') || trimmed.includes('map') || trimmed.includes('ymap') || trimmed.includes('model');
+  if (SMALLTALK_RE.test(trimmed) && !hasPreviousToolIntent && !(selectedSkills && selectedSkills.length > 0)) {
+    return undefined;
+  }
+
+  const needs3dOrBinary =
+    /\b(3d|blender|sand3d|prop|props|weapon|weapons|gun|rifle|smg|mp5|pistol|skin|vehicle|vehicles|car|cars|ymap|ytyp|ydr|ytd|codewalker|map|bundle|weed|plant|seed|watering|fertilizer|icon|glb|texture|pbr|lod|asset|assets|binary|dll|exe|dmp|rea)\b/i.test(
+      intentText,
+    ) || Boolean(selectedSkills?.some((s) => s.includes('3d') || s.includes('vehicle')));
+
+  const filteredCloud = needs3dOrBinary
+    ? cloudTools
+    : cloudTools.filter((t) => !THREE_D_OR_BUNDLE_TOOLS.has(t.function?.name));
+
+  const combined = [...remoteTools, ...filteredCloud];
+  return combined.length > 0 ? combined : undefined;
 }
 
 export async function* streamChat(
@@ -385,8 +311,9 @@ export async function* streamChat(
   toolId?: string;
   skillUsed?: string;
 }> {
-  const systemPrompt = buildSystemPrompt(context);
-  const previousMessages = formatMessages(context.previousMessages);
+  const intentText = extractIntentText(context, turnMessages);
+  const systemPrompt = buildSystemPrompt(context, intentText);
+  const previousMessages = formatAndCompactMessages(context.previousMessages);
   const messages: any[] = [
     { role: 'system', content: systemPrompt },
     ...previousMessages,
@@ -798,11 +725,13 @@ export async function* streamChat(
       type: 'function' as const,
       function: {
         name: 'read_remote_file',
-        description: 'Read a file from the FiveM server.',
+        description: 'Read a file from the FiveM server. Pass startLine/endLine for large files.',
         parameters: {
           type: 'object' as const,
           properties: {
-            path: { type: 'string', description: 'Relative path from the server-data root, such as resources/demo/config.lua' },
+            path: { type: 'string', description: 'Relative path from server-data root' },
+            startLine: { type: 'number', description: 'Optional 1-based start line' },
+            endLine: { type: 'number', description: 'Optional 1-based end line (inclusive)' },
           },
           required: ['path'],
         },
@@ -854,7 +783,7 @@ export async function* streamChat(
     },
   ] : [];
 
-  const tools = [...cloudTools, ...remoteTools];
+  const tools = selectToolsForIntent(intentText, cloudTools, remoteTools, context.selectedSkills);
 
   try {
     const model = context.model?.trim() || chatModel();

@@ -153,14 +153,23 @@ const STATIC_MODEL_RATES: Record<string, ModelRate> = {
   'gpt-4o-mini': { inUsdPerMTok: 0.15, outUsdPerMTok: 0.6 },
   'claude-3-5-sonnet': { inUsdPerMTok: 3, outUsdPerMTok: 15 },
   'claude-3-5-haiku': { inUsdPerMTok: 0.8, outUsdPerMTok: 4 },
+  'gemini-3.5-flash-lite': { inUsdPerMTok: 0.075, outUsdPerMTok: 0.3 },
+  'gemini-2.5-flash-lite': { inUsdPerMTok: 0.075, outUsdPerMTok: 0.3 },
+  'gemini-2.5-flash': { inUsdPerMTok: 0.15, outUsdPerMTok: 0.6 },
+  'gemini-4-hydrogen-sonar': { inUsdPerMTok: 0.15, outUsdPerMTok: 0.6 },
+  'gemini-4-hydrogen-high': { inUsdPerMTok: 0.25, outUsdPerMTok: 1.0 },
+  'gemini-4-hydrogen-control': { inUsdPerMTok: 0.15, outUsdPerMTok: 0.6 },
+  'gpt-5.6-terra-high': { inUsdPerMTok: 1.0, outUsdPerMTok: 4.0 },
+  'best-coding': { inUsdPerMTok: 0.15, outUsdPerMTok: 0.6 },
+  'best-fast': { inUsdPerMTok: 0.075, outUsdPerMTok: 0.3 },
+  auto: { inUsdPerMTok: 0.15, outUsdPerMTok: 0.6 },
 };
 
 /**
- * Conservative placeholder rate for the 'Noxes AI' default model and any other
- * unmapped model. Env-tunable so ops can true it up against the actual
- * OmniRoute backend without a deploy:
- *   AI_COST_PER_MTOK_IN  (default 3.00)
- *   AI_COST_PER_MTOK_OUT (default 15.00)
+ * Conservative placeholder rate for unmapped OmniRoute models.
+ * Env-tunable so ops can adjust without a deploy:
+ *   AI_COST_PER_MTOK_IN  (default 0.25)
+ *   AI_COST_PER_MTOK_OUT (default 1.00)
  * Read at call time (not import time) so tests and runtime toggles see fresh
  * values.
  */
@@ -170,13 +179,21 @@ export function getDefaultModelRate(): ModelRate {
     return Number.isFinite(n) && n > 0 ? n : fallback;
   };
   return {
-    inUsdPerMTok: parse(process.env.AI_COST_PER_MTOK_IN, 3.0),
-    outUsdPerMTok: parse(process.env.AI_COST_PER_MTOK_OUT, 15.0),
+    inUsdPerMTok: parse(process.env.AI_COST_PER_MTOK_IN, 0.25),
+    outUsdPerMTok: parse(process.env.AI_COST_PER_MTOK_OUT, 1.0),
   };
 }
 
 export function getModelRate(model: string): ModelRate {
-  return STATIC_MODEL_RATES[String(model || '').toLowerCase()] ?? getDefaultModelRate();
+  const raw = String(model || '').trim().toLowerCase();
+  if (!raw) return getDefaultModelRate();
+  if (raw.endsWith(':free')) {
+    return { inUsdPerMTok: 0, outUsdPerMTok: 0 };
+  }
+  const direct = STATIC_MODEL_RATES[raw];
+  if (direct) return direct;
+  const bare = raw.includes('/') ? raw.slice(raw.lastIndexOf('/') + 1) : raw;
+  return STATIC_MODEL_RATES[bare] ?? getDefaultModelRate();
 }
 
 /**

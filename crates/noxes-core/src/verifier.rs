@@ -228,6 +228,14 @@ pub fn verify_resource(resource_dir: &Path) -> VerificationReport {
     }
 }
 
+fn manifest_starts_key(line: &str, key: &str) -> bool {
+    line.starts_with(key)
+        && matches!(
+            line.as_bytes().get(key.len()),
+            None | Some(b' ' | b'\t' | b'{' | b'(' | b'\'' | b'"')
+        )
+}
+
 fn check_manifest_and_stream(
     dir: &Path,
     diags: &mut Vec<Diagnostic>,
@@ -273,9 +281,9 @@ fn check_manifest_and_stream(
             continue;
         }
 
-        if line.starts_with("fx_version") {
+        if manifest_starts_key(line, "fx_version") {
             has_fx_version = true;
-        } else if line.starts_with("game ") || line.starts_with("games ") {
+        } else if manifest_starts_key(line, "game") || manifest_starts_key(line, "games") {
             has_game = true;
         } else if line.contains("DLC_ITYP_REQUEST") {
             has_ityp_request = true;
@@ -304,9 +312,7 @@ fn check_manifest_and_stream(
             "shared_script",
             "ui_page",
         ] {
-            if line.starts_with(key)
-                && matches!(line.as_bytes().get(key.len()), Some(b' ' | b'\t' | b'{'))
-            {
+            if manifest_starts_key(line, key) {
                 let items = extract_all_quoted(line);
                 for item in items {
                     file_refs.push((key.to_string(), item, line_no));
@@ -472,7 +478,9 @@ fn analyze_lua_file(
     let mut paren = 0i32;
     let mut brace = 0i32;
     let mut bracket = 0i32;
-    let mut block_stack: Vec<(&'static str, usize)> = Vec::new();
+    // Third tuple item marks whether `for`/`while` is still waiting for its `do` keyword,
+    // so standalone `do ... end` blocks are tracked without double-pushing loop headers.
+    let mut block_stack: Vec<(&'static str, usize, bool)> = Vec::new();
     let mut in_block_comment = false;
     let mut in_long_string = false;
 
@@ -619,13 +627,22 @@ fn analyze_lua_file(
             .collect();
         for tok in tokens {
             match tok {
-                "function" => block_stack.push(("function", line_no)),
-                "if" => block_stack.push(("if", line_no)),
-                "for" => block_stack.push(("for", line_no)),
-                "while" => block_stack.push(("while", line_no)),
-                "repeat" => block_stack.push(("repeat", line_no)),
+                "function" => block_stack.push(("function", line_no, false)),
+                "if" => block_stack.push(("if", line_no, false)),
+                "for" => block_stack.push(("for", line_no, true)),
+                "while" => block_stack.push(("while", line_no, true)),
+                "repeat" => block_stack.push(("repeat", line_no, false)),
+                "do" => {
+                    if block_stack.last().is_some_and(|(_, _, awaiting_do)| *awaiting_do) {
+                        if let Some(top) = block_stack.last_mut() {
+                            top.2 = false;
+                        }
+                    } else {
+                        block_stack.push(("do", line_no, false));
+                    }
+                }
                 "until" => {
-                    if let Some((last, _)) = block_stack.last() {
+                    if let Some((last, _, _)) = block_stack.last() {
                         if *last == "repeat" {
                             block_stack.pop();
                         }
@@ -665,7 +682,7 @@ fn analyze_lua_file(
         });
     }
 
-    if let Some((kw, line_no)) = block_stack.last() {
+    if let Some((kw, line_no, _)) = block_stack.last() {
         let closer = if *kw == "repeat" { "until" } else { "end" };
         diags.push(Diagnostic {
             tool: "noxes-lua".into(),
@@ -792,11 +809,21 @@ fn collect_files_with_ext(root: &Path, exts: &[&str]) -> Vec<PathBuf> {
             let p = entry.path();
             if p.is_dir() {
                 let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
-                if matches!(name, "node_modules" | ".git" | "stream" | "dist" | "target") {
+                if matches!(
+                    name,
+                    "node_modules" | ".git" | "stream" | "dist" | "build" | "out" | "target" | ".next" | ".vite"
+                ) {
                     continue;
                 }
                 stack.push(p);
             } else if let Some(ext) = p.extension().and_then(|e| e.to_str()) {
+                let fname = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+                if fname.ends_with(".min.js")
+                    || fname.ends_with(".min.css")
+                    || fname.ends_with(".bundle.js")
+                {
+                    continue;
+                }
                 if exts.iter().any(|wanted| ext.eq_ignore_ascii_case(wanted)) {
                     files.push(p);
                 }
@@ -1085,15 +1112,7 @@ fn run_optional_luac(root: &Path, lua_files: &[PathBuf], diags: &mut Vec<Diagnos
         // CfxLua extensions (`prop_foo`, +=/-=/?. , vec3/vector3) are valid in FiveM
         // but rejected by vanilla luac 5.4; skip vanilla luac for those files.
         if let Ok(content) = fs::read_to_string(file) {
-            if content.contains('`')
-                || content.contains("vec3(")
-                || content.contains("vector3(")
-                || content.contains("+=")
-                || content.contains("-=")
-                || content.contains("*=")
-                || content.contains("/=")
-                || content.contains("?.")
-            {
+            if uses_cfxlua_syntax_str(&content) {
                 continue;
             }
         }
@@ -1295,17 +1314,26 @@ globals:
     Some(toml_path)
 }
 
-fn file_uses_cfxlua_syntax(root: &Path, rel_file: &str) -> bool {
-    let p = root.join(rel_file);
-    let Ok(content) = fs::read_to_string(p) else {
-        return false;
-    };
+fn uses_cfxlua_syntax_str(content: &str) -> bool {
     content.contains("+=")
         || content.contains("-=")
         || content.contains("*=")
         || content.contains("/=")
         || content.contains("?.")
+        || content.contains("?[")
+        || content.contains("?(")
+        || content.contains("?{")
         || content.contains('`')
+        || content.contains("vec3(")
+        || content.contains("vector3(")
+}
+
+fn file_uses_cfxlua_syntax(root: &Path, rel_file: &str) -> bool {
+    let p = root.join(rel_file);
+    let Ok(content) = fs::read_to_string(p) else {
+        return false;
+    };
+    uses_cfxlua_syntax_str(&content)
 }
 
 fn run_optional_selene(root: &Path, diags: &mut Vec<Diagnostic>) -> CheckResult {
@@ -1503,6 +1531,33 @@ mod tests {
         let report = verify_resource(&dir);
         assert!(report.passed, "expected pass, got {:?}", report.diagnostics);
         assert!(report.escrow_protected);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn accepts_lua_do_blocks_paren_manifests_cfxlua_safe_index_and_skips_bundles() {
+        let dir = temp_resource("cfxlua-compat");
+        fs::create_dir_all(dir.join("client")).unwrap();
+        fs::create_dir_all(dir.join("build")).unwrap();
+        fs::write(
+            dir.join("fxmanifest.lua"),
+            "fx_version(\"cerulean\")\ngame(\"gta5\")\nclient_script(\"client/main.lua\")\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("client/main.lua"),
+            "do\n  local x = Shared[ns]?[item]\n  if x then print(x) end\nend\nfor i = 1, 2 do print(i) end\n",
+        )
+        .unwrap();
+        fs::write(
+            dir.join("build/index.js"),
+            "var a=GetParentResourceName()+'/json';",
+        )
+        .unwrap();
+
+        let report = verify_resource(&dir);
+        assert!(report.passed, "expected zero false positives, got {:?}", report.diagnostics);
 
         let _ = fs::remove_dir_all(&dir);
     }

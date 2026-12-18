@@ -879,7 +879,7 @@ export async function registerRoutes(fastify: FastifyInstance) {
               sendEvent('tool_result', {
                 name: chunk.name,
                 ok: chunk.ok !== false,
-                summary: chunk.content || '',
+                summary: chunk.summary || chunk.content || '',
               });
             } else if (chunk.type === 'text') {
               chunks.push(chunk.content);

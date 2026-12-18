@@ -948,12 +948,17 @@ impl App {
                             }
                         }
                     }
-                    let mut diag_lines: Vec<String> = error_lines.into_iter().take(20).collect();
-                    for w in warn_lines {
-                        if diag_lines.len() >= 25 {
-                            break;
+                    let include_warnings = lower.contains("warn")
+                        || lower.contains("resmon")
+                        || lower.contains("perf");
+                    let mut diag_lines: Vec<String> = error_lines.into_iter().take(15).collect();
+                    if include_warnings {
+                        for w in warn_lines {
+                            if diag_lines.len() >= 20 {
+                                break;
+                            }
+                            diag_lines.push(w);
                         }
-                        diag_lines.push(w);
                     }
                     if !diag_lines.is_empty() {
                         wire_prompt.push_str("\n\n[Local Error Analysis Diagnostics (use exact relative paths below)]\n");

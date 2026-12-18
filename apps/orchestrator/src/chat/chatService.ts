@@ -188,7 +188,12 @@ async function recheckConversationCap(context: ChatContext): Promise<void> {
 
 function summarizeToolArgs(toolName: string, args: any): string {
   if (!args || typeof args !== 'object') return '';
-  if (typeof args.path === 'string' && args.path) return args.path;
+  if (typeof args.path === 'string' && args.path) {
+    if (typeof args.startLine === 'number' || typeof args.endLine === 'number') {
+      return `${args.path}:${args.startLine ?? 1}-${args.endLine ?? ''}`;
+    }
+    return args.path;
+  }
   if (typeof args.resourceName === 'string' && args.resourceName) return args.resourceName;
   if (typeof args.assetName === 'string' && args.assetName) return args.assetName;
   if (Array.isArray(args.files)) return `${args.files.length} file(s)`;
@@ -227,7 +232,7 @@ export async function handleChatMessage(
   threadId: string,
   userId: string,
   userMessage: string,
-  onStream: (chunk: { type: string; content: string; skillUsed?: string; name?: string; ok?: boolean }) => void,
+  onStream: (chunk: { type: string; content: string; summary?: string; skillUsed?: string; name?: string; ok?: boolean }) => void,
   selectedSkills?: string[],
   modelOverride?: string,
 ): Promise<void> {
@@ -334,7 +339,13 @@ export async function handleChatMessage(
           }
           toolCalls.push({ id: chunk.toolId || crypto.randomUUID(), name: chunk.toolName, arguments: chunk.toolArgs, result });
           const resMeta = summarizeToolResult(result);
-          onStream({ type: 'tool_result', content: resMeta.summary, name: chunk.toolName, ok: resMeta.ok });
+          onStream({
+            type: 'tool_result',
+            content: typeof result === 'string' ? result : JSON.stringify(result),
+            summary: resMeta.summary,
+            name: chunk.toolName,
+            ok: resMeta.ok,
+          });
 
           // Cycle detection: stop early if the self-healing loop repeats the exact same failing verification signature.
           const sig =
@@ -651,12 +662,57 @@ async function handleToolCall(gateway: AgentGateway, serverId: string, threadId:
       const safe = toolPath(args.path);
       if (!safe) return { error: `Unsafe path rejected: ${args.path}`, toolName, status: 'rejected' };
       const fileRes = await gateway.sendCommand(serverId, 'fs.read', { path: safe, maxBytes: 102400 }, 30000);
-      if (fileRes && typeof fileRes.content === 'string' && fileRes.content.length > 32000) {
-        return {
-          ...fileRes,
-          content: fileRes.content.slice(0, 32000) + `\n... [truncated ${fileRes.content.length - 32000} chars; built/minified bundle]`,
-          truncated: true,
-        };
+      if (fileRes && typeof fileRes.content === 'string') {
+        const rawContent: string = fileRes.content;
+        const lines = rawContent.replace(/\r\n/g, '\n').split('\n');
+        const totalLines = lines.length;
+        const hasRange = typeof args.startLine === 'number' || typeof args.endLine === 'number';
+        const looksMinified =
+          /(^|\/)(build|dist|out)\/|\.(min\.js|min\.css|bundle\.js)$/i.test(safe) ||
+          lines.some((l) => l.length > 1200);
+
+        if (hasRange) {
+          const start = Math.max(1, Math.min(totalLines, Math.floor(Number(args.startLine ?? 1))));
+          const end = Math.max(start, Math.min(totalLines, Math.floor(Number(args.endLine ?? start + 150))));
+          const sliced = lines
+            .slice(start - 1, end)
+            .map((line, idx) => `${start + idx}: ${line}`)
+            .join('\n');
+          const capped = sliced.length > 10000 ? sliced.slice(0, 10000) + '\n... [slice capped at 10000 chars]' : sliced;
+          return {
+            ...fileRes,
+            startLine: start,
+            endLine: end,
+            totalLines,
+            content: capped,
+            truncated: sliced.length > 10000,
+          };
+        }
+
+        if (looksMinified && rawContent.length > 1500) {
+          return {
+            ...fileRes,
+            totalLines,
+            minifiedBundle: true,
+            content:
+              rawContent.slice(0, 1200) +
+              `\n... [minified/built bundle (${rawContent.length} chars) — inspect editable source files instead]`,
+            truncated: true,
+          };
+        }
+
+        const MAX_READ_CHARS = 10000;
+        if (rawContent.length > MAX_READ_CHARS) {
+          return {
+            ...fileRes,
+            totalLines,
+            content:
+              rawContent.slice(0, MAX_READ_CHARS) +
+              `\n... [truncated ${rawContent.length - MAX_READ_CHARS} chars (total ${totalLines} lines); pass startLine/endLine to read specific sections]`,
+            truncated: true,
+          };
+        }
+        return { ...fileRes, totalLines };
       }
       return fileRes;
     }
